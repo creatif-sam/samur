@@ -23,6 +23,7 @@ import type { Goal } from '@/lib/types'
 import WeekBalance from '@/components/planner/WeekBalance'
 import WeekView from '@/components/goals/roles/WeekView'
 import { hideFinishedRockSessions, loadWeek } from '@/lib/planner/week'
+import { summarize, type EntryLike } from '@/lib/money/summary'
 import { isMissingRoles, loadCategories, loadRocks, loadRoles, type Role, type RoleCategory, type WeeklyRock } from '@/lib/roles'
 import type { PlannerTask } from '@/lib/planner/tasks'
 import { cn } from '@/lib/utils'
@@ -38,6 +39,7 @@ interface WeekData {
   booksPages: number
   moneyIn: number
   moneyOut: number
+  moneySaved: number   // moved to savings: not spending
   prayerMinutes: number
   prayerDays: number
   versesChosen: number
@@ -161,7 +163,7 @@ export default function WeeklyReviewPage() {
         .eq('status', 'reading'),
 
       supabase.from('money_entries')
-        .select('amount, type')
+        .select('amount, type, entry_date, money_categories(name)')
         .eq('user_id', user.id)
         .gte('entry_date', startStr)
         .lt('entry_date', endStr),
@@ -230,8 +232,9 @@ export default function WeeklyReviewPage() {
 
     // Money
     const money = moneyRes.data ?? []
-    const moneyIn = money.filter(m => m.type === 'income').reduce((a, b) => a + (b.amount ?? 0), 0)
-    const moneyOut = money.filter(m => m.type === 'expense').reduce((a, b) => a + (b.amount ?? 0), 0)
+    const moneyTotals = summarize(money as unknown as EntryLike[])
+    const moneyIn = moneyTotals.income
+    const moneyOut = moneyTotals.spent
 
     setData({
       goals: goalData,
@@ -241,6 +244,7 @@ export default function WeeklyReviewPage() {
       booksPages: 0, // placeholder — pages read this week not easily tracked without a log table
       moneyIn,
       moneyOut,
+      moneySaved: moneyTotals.saved,
       prayerMinutes,
       prayerDays,
       versesChosen: new Set(verses.map(v => v.reference)).size,
@@ -317,7 +321,9 @@ export default function WeeklyReviewPage() {
               icon={<Wallet className="w-4 h-4 text-white" />}
               label={tr('Net money')}
               value={`${data.moneyIn - data.moneyOut >= 0 ? '+' : ''}${(data.moneyIn - data.moneyOut).toFixed(0)}`}
-              sub={tr('In {moneyIn} · Out {moneyOut}', { moneyIn: data.moneyIn.toFixed(0), moneyOut: data.moneyOut.toFixed(0) })}
+              sub={data.moneySaved
+                ? tr('In {moneyIn} · Out {moneyOut} · Saved {saved}', { moneyIn: data.moneyIn.toFixed(0), moneyOut: data.moneyOut.toFixed(0), saved: data.moneySaved.toFixed(0) })
+                : tr('In {moneyIn} · Out {moneyOut}', { moneyIn: data.moneyIn.toFixed(0), moneyOut: data.moneyOut.toFixed(0) })}
               color="bg-gradient-to-br from-blue-500 to-cyan-600"
             />
             <StatCard

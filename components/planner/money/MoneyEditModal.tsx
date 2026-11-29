@@ -15,10 +15,12 @@ export default function MoneyEditModal({
   entry,
   onClose,
   onUpdated,
+  onDelete,
 }: {
   entry: MoneyEntry | null
   onClose: () => void
   onUpdated: () => void
+  onDelete?: (entry: MoneyEntry) => void   // removes it (with an Undo) and closes
 }) {
   const supabase = createClient()
   const { t, tr } = useTranslation()
@@ -158,6 +160,7 @@ export default function MoneyEditModal({
         <MoneyCategorySelector
           value={categoryId}
           onChange={setCategoryId}
+          type={type}
         />
 
         {/* ACTIONS */}
@@ -177,6 +180,15 @@ export default function MoneyEditModal({
             {t.money.saveChanges}
           </Button>
         </div>
+        {onDelete && entry && (
+          <button
+            type="button"
+            onClick={() => { onDelete(entry); onClose() }}
+            className="w-full rounded-xl py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+          >
+            {t.delete}
+          </button>
+        )}
       </div>
     </div>
   )

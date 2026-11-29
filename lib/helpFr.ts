@@ -40,7 +40,7 @@ export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   'planner.quickadd': { title: 'Ajout rapide', text: 'Écris un événement en une ligne, comme Sport demain 7h 1h ou Réunion demain 9h à 10h. Sans heure, il va dans ton prochain créneau libre.' },
   'planner.wrapup': { title: 'Clôturer la journée', text: 'Avant de dormir, déplace les événements non faits à demain, reporte ton Top 3 inachevé et écris une ligne sur ta journée. Chaque ligne se coche toute seule une fois faite.' },
   'planner.partnerweek': { title: 'Sa semaine', text: 'Les gros cailloux de ton partenaire et les événements qu’il partage avec toi. Touche l’applaudissement sur ce qu’il a terminé pour l’encourager ; il reçoit une notification.' },
-  'planner.money': { title: 'Argent', text: 'Journal enregistre les entrées et sorties, Graphiques montre où va l’argent, et Budget fixe des limites par catégorie. Touche + pour ajouter une entrée.' },
+  'planner.money': { title: 'Argent', text: 'Journal enregistre les entrées et sorties ; touche une entrée pour la modifier ou la supprimer. L’argent mis dans une catégorie Épargne compte comme épargné, pas dépensé. Graphiques montre où il va, et Budget fixe des limites par catégorie.' },
 
   // ── Notes ──
   'notes.library': { title: 'Bibliothèque de notes', text: 'Tes carnets sont ici. Ouvre-en un pour voir ses sections et ses pages. Tes notes de lecture biblique, de journal et de prière sont rangées pour toi dans leurs propres carnets. Épingle carnets ou notes pour les garder en haut.' },

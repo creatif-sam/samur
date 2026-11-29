@@ -165,6 +165,7 @@ export default function MoneyAddModal({
         <MoneyCategorySelector
           value={categoryId}
           onChange={setCategoryId}
+          type={type}
         />
 
         {/* ACTIONS */}

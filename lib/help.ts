@@ -137,7 +137,7 @@ export const HELP = {
   },
   'planner.money': {
     title: 'Money',
-    text: 'Log records money in and out, Charts shows where it goes, and Budget sets limits per category. Tap + to add an entry.',
+    text: 'Log records money in and out; tap an entry to change or delete it. Money moved to a savings category counts as saved, not spent. Charts shows where it goes, and Budget sets limits per category.',
   },
 
   // ── Notes ──

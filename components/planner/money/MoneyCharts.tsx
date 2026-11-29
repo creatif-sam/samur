@@ -14,6 +14,7 @@ import { ArrowDownCircle, ArrowUpCircle, X } from 'lucide-react'
 import { formatWeekRange, parseDateKey, toLocalDateKey, weekStart, yearOptions } from '@/lib/money/dates'
 import { useMoneyFormat } from '@/lib/money/useMoneyFormat'
 import { useTranslation } from '@/contexts/TranslationContext'
+import { isSavingsCategory } from '@/lib/money/summary'
 
 type Mode = 'expense' | 'income'
 type Scope = 'week' | 'month' | 'year'
@@ -111,10 +112,14 @@ export default function MoneyCharts() {
     void fetchData()
   }, [fetchData])
 
+  // Money moved into (or taken from) savings isn't spending or earning: it's shown apart
+  const catOf = (e: MoneyChartEntry) => (Array.isArray(e.money_categories) ? e.money_categories[0] : e.money_categories)
+  const savingsTotal = entries.filter(e => isSavingsCategory(catOf(e)?.name)).reduce((sum, e) => sum + e.amount, 0)
+
   const categories = useMemo<CategoryTotal[]>(() => {
     const map: Record<string, CategoryTotal> = {}
 
-    entries.forEach(e => {
+    entries.filter(e => !isSavingsCategory((Array.isArray(e.money_categories) ? e.money_categories[0] : e.money_categories)?.name)).forEach(e => {
       const c =
         (Array.isArray(e.money_categories)
           ? e.money_categories[0]
@@ -340,6 +345,13 @@ export default function MoneyCharts() {
         <div className="text-2xl font-semibold">
           {format(totalAmount)}
         </div>
+        {savingsTotal > 0 && (
+          <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+            {mode === 'expense'
+              ? tr('Plus {amount} moved to savings (not counted)', { amount: format(savingsTotal) })
+              : tr('Plus {amount} taken from savings (not counted)', { amount: format(savingsTotal) })}
+          </div>
+        )}
       </div>
 
       {/* CATEGORY LIST */}

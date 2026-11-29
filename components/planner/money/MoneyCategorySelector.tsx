@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ChevronDown, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react'
 import { seedMoneyCategories } from '@/lib/seedMoneyCategories'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { toast } from 'sonner'
+import { categoryUsage, fitsType, type CategoryUsage, type MoneyType } from '@/lib/money/summary'
 
 type Category = {
   id: string
@@ -17,12 +18,16 @@ type Category = {
 
 const ICONS = ['🏠', '👨‍👩‍👧‍👦', '🙏', '🍽️', '🧼', '🚗', '🎓', '🎁', '💊', '💰']
 
+// `type`: only the categories that fit an expense (or income) are offered first;
+// the rest stay one tap away. Managing categories folds away until needed.
 export default function MoneyCategorySelector({
   value,
   onChange,
+  type,
 }: {
   value: string | null
   onChange: (id: string | null) => void
+  type?: MoneyType
 }) {
   const supabase = createClient()
   const { t, tr } = useTranslation()
@@ -33,6 +38,21 @@ export default function MoneyCategorySelector({
     useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
   const [editingIcon, setEditingIcon] = useState('💰')
+  const [usage, setUsage] = useState<CategoryUsage>({})
+  const [showAll, setShowAll] = useState(false)
+  const [managing, setManaging] = useState(false)
+
+  // How each category has been used (income or expense), to offer the fitting ones
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data } = await supabase.from('money_entries').select('category_id, type').eq('user_id', user.id)
+      if (live) setUsage(categoryUsage((data ?? []) as { category_id: string | null; type: MoneyType }[]))
+    })()
+    return () => { live = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadCategories = useCallback(async () => {
     const {
@@ -205,6 +225,10 @@ export default function MoneyCategorySelector({
     })
   }
 
+  const fitting = type ? categories.filter(c => fitsType(c, type, usage) || c.id === value) : categories
+  const hidden = categories.length - fitting.length
+  const shown = showAll ? categories : fitting
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -218,7 +242,7 @@ export default function MoneyCategorySelector({
           <span>{t.money.uncategorized}</span>
         </Button>
 
-        {categories.map(c => (
+        {shown.map(c => (
           <Button
             key={c.id}
             size="sm"
@@ -232,10 +256,20 @@ export default function MoneyCategorySelector({
         ))}
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-muted-foreground">
+        {hidden > 0 && (
+          <button type="button" onClick={() => setShowAll(v => !v)} className="inline-flex items-center gap-1 hover:text-foreground">
+            <ChevronDown className={`h-3.5 w-3.5 transition ${showAll ? 'rotate-180' : ''}`} />
+            {showAll ? tr('Show fewer') : tr('{n} more {n:category|categories}', { n: hidden })}
+          </button>
+        )}
+        <button type="button" onClick={() => setManaging(v => !v)} aria-expanded={managing} className="inline-flex items-center gap-1 hover:text-foreground">
+          <Settings2 className="h-3.5 w-3.5" /> {t.money.manageCategories}
+        </button>
+      </div>
+
+      {managing && (<>
       <div className="space-y-2 border rounded-lg p-3">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-          {t.money.manageCategories}
-        </div>
 
         {categories.map(c => (
           <div
@@ -327,6 +361,7 @@ export default function MoneyCategorySelector({
           <Plus size={16} />
         </Button>
       </div>
+      </>)}
     </div>
   )
 }

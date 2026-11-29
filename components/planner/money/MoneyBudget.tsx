@@ -1,5 +1,6 @@
 'use client'
 
+import { isSavingsCategory } from '@/lib/money/summary'
 import { appLocale } from '@/lib/i18n'
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -149,7 +150,7 @@ export default function MoneyBudget() {
 
     const { data } = await supabase
       .from('money_entries')
-      .select('amount, category_id')
+      .select('amount, category_id, money_categories(name)')
       .eq('user_id', user.id)
       .eq('type', 'expense')
       .gte('entry_date', periodStartKey)
@@ -159,7 +160,10 @@ export default function MoneyBudget() {
     let total = 0
 
     data?.forEach(e => {
-      total += e.amount
+      // Each category shows what went into it (a savings goal fills up too), but money
+      // moved to savings isn't counted as spending against the total budget
+      const cat = Array.isArray(e.money_categories) ? e.money_categories[0] : e.money_categories
+      if (!isSavingsCategory((cat as { name?: string } | null)?.name)) total += e.amount
       if (e.category_id) {
         totals[e.category_id] =
           (totals[e.category_id] ?? 0) + e.amount

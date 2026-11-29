@@ -1,38 +1,40 @@
 'use client'
 
 import { appLocale } from '@/lib/i18n'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import MoneyAddModal from './MoneyAddModal'
 import MoneyEditModal from './MoneyEditModal'
 import { MoneyEntry } from '@/lib/types'
 import { checkMonthlyBudgetAlerts } from '@/lib/money/checkMonthlyBudgetAlerts'
-import { formatWeekRange, parseDateKey, toLocalDateKey, weekStart, yearOptions } from '@/lib/money/dates'
+import { formatWeekRange, parseDateKey, toLocalDateKey, weekStart } from '@/lib/money/dates'
 import { useMoneyFormat } from '@/lib/money/useMoneyFormat'
-import { Pencil, Trash2, Download, Search, X } from 'lucide-react'
+import { compareSpending, isSavingsEntry, spentOf, summarize } from '@/lib/money/summary'
+import { ChevronLeft, ChevronRight, Download, PiggyBank, Search, TrendingDown, TrendingUp, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import { useTranslation } from '@/contexts/TranslationContext'
 
-type Scope = 'week' | 'month' | 'all'
+type Scope = 'month' | 'week' | 'all'
 
 type Grouped = {
+  key: string
   dateLabel: string
-  total: number
+  spent: number
   items: MoneyEntry[]
 }
 
 function getEntryAccent(e: MoneyEntry) {
-  const cat = (e.money_categories?.name ?? '').toLowerCase()
-  if (cat.includes('saving') || cat.includes('interest')) {
-    return { border: 'border-l-4 border-l-amber-400 dark:border-l-amber-500', icon: 'bg-amber-50 dark:bg-amber-950/40', amount: 'text-amber-600 dark:text-amber-400', sign: e.type === 'income' ? '+' : '→' }
+  if (isSavingsEntry(e)) {
+    return { border: 'border-l-4 border-l-amber-400 dark:border-l-amber-500', icon: 'bg-amber-50 dark:bg-amber-950/40', amount: 'text-amber-600 dark:text-amber-400', sign: e.type === 'income' ? '←' : '→' }
   }
   if (e.type === 'income') {
     return { border: 'border-l-4 border-l-green-400', icon: 'bg-green-50 dark:bg-green-950/40', amount: 'text-green-600 dark:text-green-400', sign: '+' }
   }
   return { border: 'border-l-4 border-l-red-400', icon: 'bg-red-50 dark:bg-red-950/40', amount: 'text-red-600 dark:text-red-400', sign: '-' }
 }
+
+const SELECT = '*, money_categories(name, icon)'
 
 export default function MoneyLog({
   open,
@@ -43,402 +45,337 @@ export default function MoneyLog({
 }) {
   const supabase = createClient()
   const { t, tr } = useTranslation()
-  const initialDate = new Date()
-  
+  const now = new Date()
+
   const [entries, setEntries] = useState<MoneyEntry[]>([])
+  const [previousSpent, setPreviousSpent] = useState<number | null>(null)
+  const [allEntries, setAllEntries] = useState<MoneyEntry[] | null>(null) // for searching every period
   const { symbol, format } = useMoneyFormat()
   const [searchQuery, setSearchQuery] = useState('')
   const [editingEntry, setEditingEntry] = useState<MoneyEntry | null>(null)
-  const [deletePending, setDeletePending] = useState<{ id: string; title: string } | null>(null)
   const [scope, setScope] = useState<Scope>('month')
-  const [month, setMonth] = useState(initialDate.getMonth())
-  const [year, setYear] = useState(initialDate.getFullYear())
+  const [month, setMonth] = useState(now.getMonth())
+  const [year, setYear] = useState(now.getFullYear())
   const [weekOffset, setWeekOffset] = useState(0)
+  // Removals wait a few seconds so they can be undone
+  const pendingDeletes = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => void }>())
+
+  // The period on screen and the one before it (for "less than last month")
+  const range = useCallback((offset = 0) => {
+    if (scope === 'week') return { start: weekStart(weekOffset + offset), end: weekStart(weekOffset + offset + 1) }
+    if (scope === 'month') return { start: new Date(year, month + offset, 1), end: new Date(year, month + offset + 1, 1) }
+    return null
+  }, [scope, weekOffset, month, year])
 
   const fetchEntries = useCallback(async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
+    const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-
-    let query = supabase
-      .from('money_entries')
-      .select('*, money_categories(name, icon)')
-      .eq('user_id', user.id)
-
-    // Apply date filtering based on scope
-    if (scope === 'week') {
-      const start = weekStart(weekOffset)
-      const end = weekStart(weekOffset + 1)
-
-      query = query
-        .gte('entry_date', toLocalDateKey(start))
-        .lt('entry_date', toLocalDateKey(end))
-    } else if (scope === 'month') {
-      const start = new Date(year, month, 1)
-      const end = new Date(year, month + 1, 1)
-
-      query = query
-        .gte('entry_date', toLocalDateKey(start))
-        .lt('entry_date', toLocalDateKey(end))
-    }
-
-    const { data } = await query
-      .order('entry_date', { ascending: false })
-      .order('created_at', { ascending: false })
-
-    setEntries(data ?? [])
-  }, [month, scope, supabase, weekOffset, year])
+    const period = range()
+    let query = supabase.from('money_entries').select(SELECT).eq('user_id', user.id)
+    if (period) query = query.gte('entry_date', toLocalDateKey(period.start)).lt('entry_date', toLocalDateKey(period.end))
+    const before = range(-1)
+    const [{ data }, prev] = await Promise.all([
+      query.order('entry_date', { ascending: false }).order('created_at', { ascending: false }),
+      before
+        ? supabase.from('money_entries').select('amount, type, entry_date, money_categories(name)').eq('user_id', user.id)
+          .gte('entry_date', toLocalDateKey(before.start)).lt('entry_date', toLocalDateKey(before.end))
+        : Promise.resolve({ data: null }),
+    ])
+    setEntries((data ?? []) as MoneyEntry[])
+    setPreviousSpent(before && prev.data ? spentOf(prev.data as unknown as MoneyEntry[]) : null)
+    setAllEntries(null) // a search reloads everything fresh
+  }, [range, supabase])
 
   useEffect(() => {
     void fetchEntries()
   }, [fetchEntries])
 
-  async function deleteEntry(id: string) {
-    const { error } = await supabase.from('money_entries').delete().eq('id', id)
-    if (error) {
-      toast.error(t.error, { description: error.message })
-    } else {
-      toast.success(t.money.deleteSuccess)
-      await checkMonthlyBudgetAlerts()
-      fetchEntries()
+  // Searching looks through every period, not only the one on screen
+  const searching = searchQuery.trim().length > 0
+  useEffect(() => {
+    if (!searching || allEntries) return
+    let live = true
+    ;(async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data } = await supabase.from('money_entries').select(SELECT).eq('user_id', user.id)
+        .order('entry_date', { ascending: false }).order('created_at', { ascending: false })
+      if (live) setAllEntries((data ?? []) as MoneyEntry[])
+    })()
+    return () => { live = false }
+  }, [searching, allEntries, supabase])
+
+  function stepPeriod(dir: -1 | 1) {
+    if (scope === 'week') setWeekOffset(w => w + dir)
+    else if (scope === 'month') {
+      const d = new Date(year, month + dir, 1)
+      setMonth(d.getMonth())
+      setYear(d.getFullYear())
     }
-    setDeletePending(null)
+  }
+  const atCurrent = scope === 'all' || (scope === 'week' ? weekOffset === 0 : month === now.getMonth() && year === now.getFullYear())
+  function backToNow() {
+    setWeekOffset(0)
+    setMonth(now.getMonth())
+    setYear(now.getFullYear())
   }
 
+  // Removed at once on screen, deleted after a few seconds unless undone
+  function deleteEntry(entry: MoneyEntry) {
+    setEntries(prev => prev.filter(e => e.id !== entry.id))
+    setAllEntries(prev => prev && prev.filter(e => e.id !== entry.id))
+    const run = async () => {
+      pendingDeletes.current.delete(entry.id)
+      const { error } = await supabase.from('money_entries').delete().eq('id', entry.id)
+      if (error) {
+        toast.error(t.error, { description: error.message })
+        void fetchEntries()
+        return
+      }
+      await checkMonthlyBudgetAlerts()
+    }
+    pendingDeletes.current.set(entry.id, { timer: setTimeout(run, 5000), run })
+    toast(tr('Entry deleted'), {
+      description: `${entry.title} · ${format(entry.amount)}`,
+      duration: 5000,
+      action: {
+        label: tr('Undo'),
+        onClick: () => {
+          const pending = pendingDeletes.current.get(entry.id)
+          if (pending) clearTimeout(pending.timer)
+          pendingDeletes.current.delete(entry.id)
+          void fetchEntries()
+        },
+      },
+    })
+  }
+  // Leaving the tab doesn't cancel a removal: it's done straight away
+  useEffect(() => () => {
+    for (const { timer, run } of pendingDeletes.current.values()) { clearTimeout(timer); void run() }
+  }, [])
+
+  const visibleEntries = useMemo(() => {
+    const source = searching ? (allEntries ?? []) : entries
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return source
+    return source.filter(
+      e =>
+        e.title.toLowerCase().includes(q) ||
+        (e.money_categories?.name ?? '').toLowerCase().includes(q) ||
+        String(e.amount).includes(q),
+    )
+  }, [searching, allEntries, entries, searchQuery])
+
   function exportToExcel() {
-    if (entries.length === 0) {
+    if (visibleEntries.length === 0) {
       toast.error(t.money.exportError)
       return
     }
-
-    // Sort entries chronologically (oldest first)
-    const sortedEntries = [...entries].sort(
-      (a, b) => a.entry_date.localeCompare(b.entry_date)
-    )
-
+    const sortedEntries = [...visibleEntries].sort((a, b) => a.entry_date.localeCompare(b.entry_date))
     const escape = (val: string) => `"${String(val).replace(/"/g, '""')}"`
-
     const csvRows: string[] = []
-
-    // Column headers
     csvRows.push(
       [t.money.date, t.money.title, `${t.money.amount} (${symbol})`, t.money.type, t.money.category]
         .map(escape)
-        .join(',')
+        .join(','),
     )
-
-    // One row per entry
     sortedEntries.forEach(entry => {
       const row = [
         parseDateKey(entry.entry_date).toLocaleDateString(appLocale()),
         entry.title,
         entry.amount.toFixed(2),
-        entry.type === 'income' ? t.money.income : t.money.expense,
+        isSavingsEntry(entry) ? tr('Savings') : entry.type === 'income' ? t.money.income : t.money.expense,
         entry.money_categories?.name ?? t.money.uncategorized,
       ]
       csvRows.push(row.map(escape).join(','))
     })
-
-    const csvContent = csvRows.join('\n')
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' })
+    const blob = new Blob(['﻿' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' })
     const link = document.createElement('a')
     const url = URL.createObjectURL(blob)
-    
-    const periodLabel = scope === 'all' ? 'all' : scope === 'week' ? `week-${weekOffset}` : `${year}-${String(month + 1).padStart(2, '0')}`
+    const periodLabel = searching ? 'search' : scope === 'all' ? 'all' : scope === 'week' ? `week-${weekOffset}` : `${year}-${String(month + 1).padStart(2, '0')}`
     link.setAttribute('href', url)
     link.setAttribute('download', `money-log-${periodLabel}-${toLocalDateKey(new Date())}.csv`)
     link.style.visibility = 'hidden'
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    
-    toast.success(t.money.exportSuccess, {
-      description: `${entries.length} ${t.money.entriesExported}`
-    })
+    toast.success(t.money.exportSuccess, { description: `${visibleEntries.length} ${t.money.entriesExported}` })
   }
-
-  const visibleEntries = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    if (!q) return entries
-    return entries.filter(
-      e =>
-        e.title.toLowerCase().includes(q) ||
-        (e.money_categories?.name ?? '').toLowerCase().includes(q)
-    )
-  }, [entries, searchQuery])
 
   const grouped = useMemo<Grouped[]>(() => {
     const map: Record<string, Grouped> = {}
-
     visibleEntries.forEach(e => {
-      const d = parseDateKey(e.entry_date)
-      const label = d.toLocaleDateString(appLocale(), {
-        month: 'short',
-        day: 'numeric',
-        weekday: 'long',
-      })
-
-      if (!map[label]) {
-        map[label] = { dateLabel: label, total: 0, items: [] }
+      if (!map[e.entry_date]) {
+        const label = parseDateKey(e.entry_date).toLocaleDateString(appLocale(), {
+          weekday: 'long', day: 'numeric', month: 'short', ...(searching || scope === 'all' ? { year: 'numeric' } : {}),
+        })
+        map[e.entry_date] = { key: e.entry_date, dateLabel: label, spent: 0, items: [] }
       }
-
-      if (e.type === 'expense') {
-        map[label].total += e.amount
-      }
-
-      map[label].items.push(e)
+      map[e.entry_date].items.push(e)
     })
+    const groups = Object.values(map).sort((a, b) => b.key.localeCompare(a.key))
+    for (const g of groups) g.spent = spentOf(g.items)
+    return groups
+  }, [visibleEntries, searching, scope])
 
-    return Object.values(map)
-  }, [visibleEntries])
+  const totals = useMemo(() => summarize(visibleEntries), [visibleEntries])
 
-  const totals = useMemo(() => {
-    const income = visibleEntries
-      .filter(e => e.type === 'income')
-      .reduce((sum, e) => sum + e.amount, 0)
-    
-    const expense = visibleEntries
-      .filter(e => e.type === 'expense')
-      .reduce((sum, e) => sum + e.amount, 0)
-    
-    return { income, expense, balance: income - expense }
-  }, [visibleEntries])
-
-  const weekLabel = formatWeekRange(weekOffset, t.money.weekRange)
+  const periodLabel = scope === 'all'
+    ? tr('All time')
+    : scope === 'week'
+      ? formatWeekRange(weekOffset, t.money.weekRange)
+      : new Date(year, month, 1).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' })
+  const previousName = scope === 'week'
+    ? tr('last week')
+    : new Date(year, month - 1, 1).toLocaleDateString(appLocale(), { month: 'long' })
+  const comparison = !searching && previousSpent !== null && (totals.spent > 0 || previousSpent > 0)
+    ? compareSpending(totals.spent, previousSpent)
+    : null
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header Actions */}
-      <div className="flex justify-end">
-        <Button
+      {/* Period: Month, Week or All, then step through with the arrows */}
+      <div className="space-y-2">
+        <div className="flex gap-1 rounded-xl bg-muted p-1">
+          {(['month', 'week', 'all'] as const).map(s => (
+            <button
+              key={s}
+              onClick={() => setScope(s)}
+              aria-pressed={scope === s}
+              className={`flex-1 rounded-lg py-1.5 text-sm font-semibold transition ${scope === s ? 'bg-background text-foreground shadow' : 'text-muted-foreground'}`}
+            >
+              {s === 'all' ? t.all : s === 'week' ? t.money.week : t.money.month}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          {scope !== 'all' && (
+            <button onClick={() => stepPeriod(-1)} aria-label={tr('Previous period')} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted active:scale-90">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1 text-center">
+            <p className="truncate text-sm font-bold capitalize">{periodLabel}</p>
+            {!atCurrent && (
+              <button onClick={backToNow} className="text-[11px] font-bold text-violet-600 dark:text-violet-400">
+                {scope === 'week' ? t.planner.thisWeek : tr('This month')}
+              </button>
+            )}
+          </div>
+          {scope !== 'all' && (
+            <button onClick={() => stepPeriod(1)} aria-label={tr('Next period')} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted active:scale-90">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Search (every period) and export */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder={t.money.searchPlaceholder}
+            className="rounded-xl pl-9 pr-9 text-[16px]"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery('')} aria-label={tr('Clear')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <button
           onClick={exportToExcel}
-          variant="outline"
-          size="sm"
-          className="gap-2 rounded-lg"
-          disabled={entries.length === 0}
+          disabled={visibleEntries.length === 0}
+          aria-label={t.money.export}
+          title={t.money.export}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border bg-background text-muted-foreground hover:text-foreground disabled:opacity-40"
         >
-          <Download size={16} />
-          <span>{t.money.export}</span>
-        </Button>
+          <Download className="h-4 w-4" />
+        </button>
       </div>
+      {searching && <p className="-mt-2 px-1 text-[11px] text-muted-foreground">{tr('Searching every period')}</p>}
 
-      {/* SEARCH */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-        <Input
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          placeholder={t.money.searchPlaceholder}
-          className="pl-9 pr-9 rounded-xl"
-        />
-        {searchQuery && (
-          <button
-            onClick={() => setSearchQuery('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-
-      {/* SCOPE TOGGLE */}
-      <div className="flex gap-2 rounded-xl bg-muted p-1">
-        {(['all', 'week', 'month'] as const).map(s => (
-          <Button
-            key={s}
-            variant="ghost"
-            onClick={() => setScope(s)}
-            className={`flex-1 rounded-lg capitalize ${
-              scope === s
-                ? 'bg-background text-foreground shadow'
-                : 'text-muted-foreground'
-            }`}
-          >
-            {s === 'all' ? t.all : s === 'week' ? t.money.week : t.money.month}
-          </Button>
-        ))}
-      </div>
-
-      {/* DATE CONTROLS FOR WEEK */}
-      {scope === 'week' && (
-        <>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setWeekOffset(weekOffset - 1)}
-              className="flex-1"
-            >
-              {t.previous}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setWeekOffset(0)}
-              className="flex-1"
-            >
-              {t.planner.thisWeek}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setWeekOffset(weekOffset + 1)}
-              className="flex-1"
-            >
-              {t.next}
-            </Button>
-          </div>
-          <div className="text-center text-sm text-muted-foreground">
-            {weekLabel}
-          </div>
-        </>
-      )}
-
-      {/* DATE CONTROLS FOR MONTH */}
-      {scope === 'month' && (
-        <div className="flex gap-2">
-          <select
-            value={month}
-            onChange={e => setMonth(Number(e.target.value))}
-            className="flex-1 bg-muted/40 border-0 rounded-xl px-3 py-2.5 text-sm font-semibold text-foreground"
-          >
-            {Array.from({ length: 12 }).map((_, i) => (
-              <option key={i} value={i}>
-                {new Date(0, i).toLocaleString(appLocale(), {
-                  month: 'long',
-                })}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={year}
-            onChange={e => setYear(Number(e.target.value))}
-            className="w-24 bg-muted/40 border-0 rounded-xl px-3 py-2.5 text-sm font-semibold text-foreground"
-          >
-            {yearOptions().map(y => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {/* TOTALS DISPLAY */}
+      {/* Totals: earned, spent, saved and what's left */}
       {visibleEntries.length > 0 && (
-        <div className="grid grid-cols-3 gap-2">
-          <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg p-3">
-            <div className="text-xs text-green-600 dark:text-green-400 font-medium uppercase tracking-wide">
-              {t.money.income}
-            </div>
-            <div className="text-sm font-bold text-green-700 dark:text-green-300 mt-1">
-              {format(totals.income)}
-            </div>
+        <div className="rounded-2xl border bg-card p-3">
+          <div className="grid grid-cols-4 gap-1 text-center">
+            {([
+              [t.money.income, totals.income, 'text-green-600 dark:text-green-400'],
+              [t.money.spentTotal, totals.spent, 'text-red-600 dark:text-red-400'],
+              [t.money.savedTotal, totals.saved, 'text-amber-600 dark:text-amber-400'],
+              [t.money.leftTotal, totals.left, totals.left >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'],
+            ] as const).map(([label, value, color]) => (
+              <div key={label} className="min-w-0">
+                <p className="truncate text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+                <p className={`mt-0.5 truncate text-sm font-black tabular-nums ${color}`}>{format(value)}</p>
+              </div>
+            ))}
           </div>
-          
-          <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg p-3">
-            <div className="text-xs text-red-600 dark:text-red-400 font-medium uppercase tracking-wide">
-              {t.money.expenses}
-            </div>
-            <div className="text-sm font-bold text-red-700 dark:text-red-300 mt-1">
-              {format(totals.expense)}
-            </div>
-          </div>
-          
-          <div className={`border rounded-lg p-3 ${
-            totals.balance >= 0
-              ? 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800'
-              : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800'
-          }`}>
-            <div className={`text-xs font-medium uppercase tracking-wide ${
-              totals.balance >= 0
-                ? 'text-blue-600 dark:text-blue-400'
-                : 'text-red-600 dark:text-red-400'
-            }`}>
-              {t.money.balance}
-            </div>
-            <div className={`text-sm font-bold mt-1 ${
-              totals.balance >= 0
-                ? 'text-blue-700 dark:text-blue-300'
-                : 'text-red-700 dark:text-red-300'
-            }`}>
-              {format(totals.balance)}
-            </div>
-          </div>
+          {comparison && (
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 border-t pt-2.5 text-xs font-semibold text-muted-foreground">
+              {comparison.direction === 'less' ? <TrendingDown className="h-3.5 w-3.5 text-green-600" /> : comparison.direction === 'more' ? <TrendingUp className="h-3.5 w-3.5 text-red-500" /> : null}
+              {comparison.direction === 'same'
+                ? tr('Spent the same as {period}', { period: previousName })
+                : comparison.direction === 'less'
+                  ? tr('{amount} less spent than {period}', { amount: format(comparison.diff), period: previousName })
+                  : tr('{amount} more spent than {period}', { amount: format(comparison.diff), period: previousName })}
+            </p>
+          )}
+          {totals.saved !== 0 && (
+            <p className="mt-1.5 flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
+              <PiggyBank className="h-3 w-3" /> {tr('Money moved to savings is not counted as spending.')}
+            </p>
+          )}
         </div>
       )}
 
-      {/* Entries List */}
+      {/* Entries, by day, each day with what was spent */}
       {grouped.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-slate-400 dark:text-slate-600">
-          <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3">
+          <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
             <span className="text-3xl">💰</span>
           </div>
-          <p className="text-sm font-medium">{t.money.noEntries}</p>
+          <p className="text-sm font-medium">{searching && !allEntries ? tr('Searching…') : t.money.noEntries}</p>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {grouped.map(group => (
-            <div key={group.dateLabel}>
-              {/* Date Header - Clean and minimal */}
-              <div className="mb-3 px-1">
-                <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  {group.dateLabel}
-                </h3>
+            <div key={group.key}>
+              <div className="mb-2 flex items-baseline justify-between px-1">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{group.dateLabel}</h3>
+                {group.spent > 0 && (
+                  <span className="text-xs font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                    {tr('Spent {amount}', { amount: format(group.spent) })}
+                  </span>
+                )}
               </div>
-
-              {/* Entries for this date */}
               <div className="space-y-2">
                 {group.items.map(e => {
                   const accent = getEntryAccent(e)
                   return (
-                  <div
-                    key={e.id}
-                    className={`bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800/80 overflow-hidden hover:shadow-sm transition-shadow ${accent.border}`}
-                  >
-                    <div className="flex items-center justify-between p-3.5">
-                      {/* Left: Icon + Info */}
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div className={`w-10 h-10 rounded-full ${accent.icon} flex items-center justify-center text-lg shrink-0`}>
-                          {e.money_categories?.icon ?? '💰'}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-medium text-slate-900 dark:text-white">
-                            {tr(e.title)}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {e.money_categories?.name || t.money.uncategorized}
-                          </div>
+                    <button
+                      key={e.id}
+                      onClick={() => setEditingEntry(e)}
+                      aria-label={tr('Edit {title}', { title: e.title })}
+                      className={`flex w-full items-center gap-3 overflow-hidden rounded-xl border border-slate-200/80 bg-white p-3.5 text-left transition active:scale-[0.99] dark:border-slate-800/80 dark:bg-slate-900 ${accent.border}`}
+                    >
+                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg ${accent.icon}`}>
+                        {e.money_categories?.icon ?? '💰'}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium text-slate-900 dark:text-white">{e.title}</div>
+                        <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                          {e.money_categories?.name ? tr(e.money_categories.name) : t.money.uncategorized}
+                          {isSavingsEntry(e) && <> · {e.type === 'income' ? tr('from savings') : tr('to savings')}</>}
                         </div>
                       </div>
-
-                      {/* Right: Amount + Actions */}
-                      <div className="flex items-center gap-3 shrink-0">
-                        <div className={`text-sm font-semibold ${accent.amount}`}>
-                          {accent.sign}{format(e.amount)}
-                        </div>
-                        
-                        {/* Action buttons - always visible */}
-                        <div className="flex gap-0.5">
-                          <button
-                            onClick={() => setEditingEntry(e)}
-                            className="p-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
-                            aria-label={t.edit}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            onClick={() => setDeletePending({ id: e.id, title: e.title })}
-                            className="p-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-                            aria-label={t.delete}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                      <div className={`shrink-0 text-sm font-semibold tabular-nums ${accent.amount}`}>
+                        {accent.sign}{format(e.amount)}
                       </div>
-                    </div>
-                  </div>
+                    </button>
                   )
                 })}
               </div>
@@ -447,44 +384,14 @@ export default function MoneyLog({
         </div>
       )}
 
-      <MoneyAddModal
-        open={open}
-        onClose={() => setOpen(false)}
-        onAdded={fetchEntries}
-      />
+      <MoneyAddModal open={open} onClose={() => setOpen(false)} onAdded={fetchEntries} />
 
       <MoneyEditModal
         entry={editingEntry}
         onClose={() => setEditingEntry(null)}
         onUpdated={fetchEntries}
+        onDelete={deleteEntry}
       />
-
-      {/* Delete confirm sheet */}
-      {deletePending && (
-        <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl p-5 pb-10 space-y-4 animate-in slide-in-from-bottom duration-200">
-            <div className="w-10 h-1 rounded-full bg-gray-300 dark:bg-zinc-700 mx-auto" />
-            <h3 className="text-base font-bold text-center text-foreground">
-              {t.money.deleteConfirm.replace('{title}', deletePending.title)}
-            </h3>
-            <p className="text-sm text-center text-muted-foreground">{t.money.deleteWarning}</p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setDeletePending(null)}
-                className="flex-1 h-12 rounded-2xl border border-border bg-muted text-sm font-semibold text-foreground"
-              >
-                {t.cancel}
-              </button>
-              <button
-                onClick={() => deleteEntry(deletePending.id)}
-                className="flex-1 h-12 rounded-2xl bg-red-500 hover:bg-red-600 text-white text-sm font-bold"
-              >
-                {t.delete}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
