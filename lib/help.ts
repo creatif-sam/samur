@@ -141,6 +141,10 @@ export const HELP = {
   },
 
   // ── Notes ──
+  'library.feed': {
+    title: 'Feed',
+    text: 'Books you share with your partner sit on Our shelf, with both of your progress. The notes you write when logging pages show here; tap a book to see only its notes, and like the ones that speak to you.',
+  },
   'notes.library': {
     title: 'Notes library',
     text: 'Your notebooks live here. Open one to see its sections and pages. Notes from your Bible reading, journal and prayers are filed into their own notebooks for you. Pin notebooks or notes to keep them on top.',

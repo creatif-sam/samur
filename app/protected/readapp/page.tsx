@@ -24,7 +24,7 @@ export default function ReadAppPage(): JSX.Element {
           <HelpTip topic="reading.page" align="left" />
         </div>
         <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em]">
-          {tr('Read • Quiz • Create')}
+          {tr('Read • Feed • Create')}
         </p>
       </header>
 

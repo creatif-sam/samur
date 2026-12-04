@@ -3,11 +3,11 @@
 import { useTranslation } from '@/contexts/TranslationContext'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import ReadingList from '@/components/read/ReadingList';
-import QuizTabs from '@/components/quiz/QuizTabs';
+import LibraryFeed from '@/components/library/LibraryFeed';
 import Create from '@/components/create/Create';
 import { JSX, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BookOpen, ListChecks, Sparkles } from 'lucide-react';
+import { BookOpen, Rss, Sparkles } from 'lucide-react';
 
 // Optimized classes for Theme support
 const triggerClass =
@@ -23,12 +23,13 @@ const triggerClass =
 const labelClass =
   'text-sm font-black uppercase tracking-widest'; // Matches your PWA aesthetic
 
-const TABS = ['read', 'quiz', 'creative'] as const;
+const TABS = ['read', 'feed', 'creative'] as const;
 type TabKey = (typeof TABS)[number];
 
 // ?tab=create (also ?tab=creative) opens that tab, e.g. from the work log reminder
 function tabFromParam(param: string | null): TabKey {
   if (param === 'create') return 'creative';
+  if (param === 'quiz') return 'feed'; // old links to the removed Quiz tab
   return TABS.includes(param as TabKey) ? (param as TabKey) : 'read';
 }
 
@@ -47,9 +48,9 @@ export default function LibraryTabs(): JSX.Element {
           <span className={labelClass}>{tr('Read')}</span>
         </TabsTrigger>
 
-        <TabsTrigger value="quiz" className={triggerClass}>
-          <ListChecks className="w-4 h-4" />
-          <span className={labelClass}>{tr('Quiz')}</span>
+        <TabsTrigger value="feed" className={triggerClass}>
+          <Rss className="w-4 h-4" />
+          <span className={labelClass}>{tr('Feed')}</span>
         </TabsTrigger>
 
         <TabsTrigger value="creative" className={triggerClass}>
@@ -64,8 +65,8 @@ export default function LibraryTabs(): JSX.Element {
           <ReadingList />
         </TabsContent>
 
-        <TabsContent value="quiz" className="animate-in fade-in slide-in-from-bottom-2 duration-300 outline-none">
-          <QuizTabs />
+        <TabsContent value="feed" className="animate-in fade-in slide-in-from-bottom-2 duration-300 outline-none">
+          <LibraryFeed />
         </TabsContent>
 
         <TabsContent value="creative" className="animate-in fade-in slide-in-from-bottom-2 duration-300 outline-none">
