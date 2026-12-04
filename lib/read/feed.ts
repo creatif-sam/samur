@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { READING_COLUMNS, type Reading } from '@/lib/read/reading'
 import { ensureBookSection, ensureReadingLogsNotebook } from '@/lib/read/journalSync'
+import { findSystemNotebook } from '@/lib/notes/data'
+import { toLocalDateKey } from '@/lib/dates'
 
 // The Library Feed: "Our shelf" (the books you and your partner read together) and the
 // notes you both take while reading them. A book is on the shelf when either of you marks
@@ -124,6 +126,40 @@ export function highlightOfWeek(notes: FeedNote[], today: string) {
   return notes.filter(n => n.date >= since && n.likes > 0).sort((a, b) => b.likes - a.likes || b.sortAt.localeCompare(a.sortAt))[0] ?? null
 }
 
+// Reading notes live in the Reading Logs notebook, one section per book. A logged session
+// reads "Pages read: 12" then "Note: ..."; a note written by hand in the section is its text.
+const decode = (t: string) => t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+const plain = (html: string) => decode(html.replace(/<\/(p|div|li|h\d)>/gi, ' ').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()
+
+export function parseNotePage(content: string | null | undefined): { pagesRead: number | null; note: string } {
+  const html = content ?? ''
+  const pages = html.match(/Pages read:\s*(?:<\/strong>)?\s*(\d+)/i)
+  const note = html.match(/Note:\s*(?:<\/strong>)?([\s\S]*?)(?:<\/p>|$)/i)
+  if (pages || note) return { pagesRead: pages ? Number(pages[1]) : null, note: note ? plain(note[1]) : '' }
+  return { pagesRead: null, note: plain(html) }
+}
+
+// Notes of one person's book sections, as feed rows for the shelf books they match by title
+export function notesToLogs(
+  rows: { page_id: string; book_title: string; content: string | null; created_at: string }[],
+  shelf: ShelfBook[],
+  who: Who,
+  userId: string,
+): LogRow[] {
+  const byKey = new Map(shelf.map(b => [b.key, who === 'me' ? b.mine : b.theirs]))
+  const out: LogRow[] = []
+  for (const r of rows) {
+    const reading = byKey.get(bookKey(r.book_title))
+    if (!reading) continue
+    const { pagesRead, note } = parseNotePage(r.content)
+    out.push({
+      id: r.page_id, reading_id: reading.id, user_id: userId,
+      reading_date: toLocalDateKey(new Date(r.created_at)), pages_read: pagesRead, note, created_at: r.created_at,
+    })
+  }
+  return out
+}
+
 // ── Loading and saving ──
 
 const missing = (msg?: string) => !!msg && /schema cache|does not exist|could not find the table/i.test(msg)
@@ -153,9 +189,25 @@ export async function loadFeed(supabase: SupabaseClient, userId: string): Promis
 
   let logs: LogRow[] = []
   if (ids.length) {
-    const { data, error } = await supabase.from('reading_logs').select('*').in('reading_id', ids).order('reading_date', { ascending: false }).limit(1000)
-    if (error) throw error
-    logs = (data ?? []) as LogRow[]
+    // Yours: the sections of your Reading Logs notebook. Your partner's: through the
+    // database function, which gives only the notes of the books they share.
+    const notebookId = await findSystemNotebook(supabase, userId, 'reading_logs')
+    const [own, theirsNotes] = await Promise.all([
+      notebookId
+        ? supabase.from('sections').select('title, pages(id, content, created_at)').eq('notebook_id', notebookId)
+        : Promise.resolve({ data: [], error: null }),
+      partnerId ? supabase.rpc('partner_book_notes') : Promise.resolve({ data: [], error: null }),
+    ])
+    if (own.error) throw own.error
+    type Sec = { title: string; pages: { id: string; content: string | null; created_at: string }[] | null }
+    const mineRows = ((own.data ?? []) as Sec[]).flatMap(sec => (sec.pages ?? []).map(pg => ({ page_id: String(pg.id), book_title: sec.title, content: pg.content, created_at: pg.created_at })))
+    // Before the Feed update the function isn't there: your partner's notes don't show yet
+    if (theirsNotes.error && !missing(theirsNotes.error.message) && !/function/i.test(theirsNotes.error.message)) console.error('Failed to load partner notes', theirsNotes.error)
+    const partnerRows = theirsNotes.error ? [] : ((theirsNotes.data ?? []) as { page_id: string; book_title: string; content: string | null; created_at: string }[])
+    logs = [
+      ...notesToLogs(mineRows, shelf, 'me', userId),
+      ...(partnerId ? notesToLogs(partnerRows, shelf, 'partner', partnerId) : []),
+    ]
   }
   let likes: { log_id: string; user_id: string }[] = []
   let likesReady = true
