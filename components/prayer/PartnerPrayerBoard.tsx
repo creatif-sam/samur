@@ -8,6 +8,7 @@ import { Users } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Avatar } from '@/components/meditations/PartnerMeditationBoard'
 import { intersect, streakFrom, toISO } from '@/lib/prayer/streak'
+import { loadSessions } from '@/lib/prayer/sessionDays'
 
 type Person = {
   name: string
@@ -42,20 +43,20 @@ export default function PartnerPrayerBoard({ refreshKey }: { refreshKey?: number
       const since = new Date()
       since.setDate(since.getDate() - 365)
 
-      const [{ data: partner }, { data: sessions }] = await Promise.all([
+      // Every session of the year, read page by page (one request stops at 1,000 rows,
+      // which used to drop the newest days and hide today's prayer and the streak)
+      const [{ data: partner }, sessions] = await Promise.all([
         supabase
           .from('profiles')
           .select('id, name, avatar_url')
           .eq('id', me.partner_id)
           .maybeSingle(),
-        supabase
-          .from('prayer_sessions')
-          .select('user_id, date, duration_seconds')
-          .in('user_id', [me.id, me.partner_id])
-          .eq('completed', true)
-          .gte('date', toISO(since)),
+        loadSessions(supabase, [me.id, me.partner_id], toISO(since)).catch(err => {
+          console.error('Failed to load prayer sessions', err)
+          return null
+        }),
       ])
-      if (!partner) return
+      if (!partner || !sessions) return
 
       const today = toISO(new Date())
       const daysByUser = new Map<string, Set<string>>([
@@ -64,7 +65,7 @@ export default function PartnerPrayerBoard({ refreshKey }: { refreshKey?: number
       ])
       const minutesToday = new Map<string, number>()
 
-      sessions?.forEach(s => {
+      sessions.forEach(s => {
         daysByUser.get(s.user_id)?.add(s.date)
         if (s.date === today) {
           minutesToday.set(
@@ -95,6 +96,10 @@ export default function PartnerPrayerBoard({ refreshKey }: { refreshKey?: number
       })
     }
     void load()
+    // Coming back to the app (e.g. the next morning) shows today's numbers, not last night's
+    const onVisible = () => { if (document.visibilityState === 'visible') void load() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [refreshKey])
 
   if (!data) return null

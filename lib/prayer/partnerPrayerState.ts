@@ -1,3 +1,4 @@
+import { loadSessions } from '@/lib/prayer/sessionDays'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { intersect, shiftISO, streakEndingOn, streakFrom } from '@/lib/prayer/streak'
 
@@ -33,15 +34,10 @@ export async function getPartnerPrayerState(
     .maybeSingle()
   if (!partner) return null
 
+  // Read page by page, newest first: one request stops at 1,000 rows
   const loadDays = async (id: string) => {
-    const { data } = await supabase
-      .from('prayer_sessions')
-      .select('date')
-      .eq('user_id', id)
-      .eq('completed', true)
-      .gte('date', shiftISO(today, -365))
-      .lte('date', today)
-    return new Set((data ?? []).map(s => s.date as string))
+    const rows = await loadSessions(supabase, [id], shiftISO(today, -365), today)
+    return new Set(rows.map(s => s.date))
   }
 
   const [myDays, partnerDays] = await Promise.all([loadDays(me.id), loadDays(partner.id)])
