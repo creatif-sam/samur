@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/client'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { appLocale } from '@/lib/i18n'
 import { toast } from 'sonner'
-import { AlertTriangle, Download, Check, ChevronLeft, ChevronRight, Mountain, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Download, Check, ChevronLeft, ChevronRight, Mountain, RefreshCw, Share2 } from 'lucide-react'
+import ShareAvailability from './ShareAvailability'
 import { HelpTip } from '@/components/ui/help-tip'
 import WeekBalance from './WeekBalance'
 import { addDays, parseDateKey, toLocalDateKey } from '@/lib/dates'
@@ -56,6 +57,7 @@ export default function WeekPlanner({
   const [failed, setFailed] = useState(false)
   const [who, setWho] = useState<'me' | 'partner'>('me')
   const [cheered, setCheered] = useState<Set<string>>(() => new Set())
+  const [sharing, setSharing] = useState(false)
   const todayKey = toLocalDateKey(new Date())
   const partnerId = partner?.id ?? null
 
@@ -336,11 +338,17 @@ export default function WeekPlanner({
                     {tr('Big rocks: {done} of {total} done, {booked} with time booked', { done: rocksDone, total: rocks.length, booked: rocksBooked })}
                   </p>
                 )}
-                {allTasks.length > 0 && (
-                  <button onClick={exportWeek} className="mt-3 flex items-center gap-1.5 text-xs font-bold text-violet-600 dark:text-violet-400">
-                    <Download className="h-3.5 w-3.5" /> {tr('Export this week to your calendar')}
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                  {/* Free time for the rest of the week, as a message to send */}
+                  <button onClick={() => setSharing(true)} className="flex items-center gap-1.5 text-xs font-bold text-violet-600 dark:text-violet-400">
+                    <Share2 className="h-3.5 w-3.5" /> {tr('Share my availability')}
                   </button>
-                )}
+                  {allTasks.length > 0 && (
+                    <button onClick={exportWeek} className="flex items-center gap-1.5 text-xs font-bold text-violet-600 dark:text-violet-400">
+                      <Download className="h-3.5 w-3.5" /> {tr('Export this week to your calendar')}
+                    </button>
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -422,6 +430,10 @@ export default function WeekPlanner({
             })}
           </div>
         </>
+      )}
+
+      {sharing && (
+        <ShareAvailability days={shown} weekLabel={weekLabel(start)} onClose={() => setSharing(false)} />
       )}
 
       {/* The event under the finger while it is being moved */}

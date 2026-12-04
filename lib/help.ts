@@ -121,7 +121,7 @@ export const HELP = {
   },
   'planner.week': {
     title: 'Your week',
-    text: 'Planned time per role, how your big rocks are going, and each day’s events, with clashes flagged. Tap a day to open it, or hold an event and drag it onto another day.',
+    text: 'Planned time per role, how your big rocks are going, and each day’s events, with clashes flagged. Tap a day to open it, or hold an event and drag it onto another day. Share my availability sends your free time.',
   },
   'planner.quickadd': {
     title: 'Quick add',
