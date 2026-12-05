@@ -185,7 +185,6 @@ export const SOCIAL: Record<string, string> = {
   'Add your name.': 'Ajoute ton nom.',
   'This email doesn’t look right.': 'Cet e-mail ne semble pas correct.',
   'This number looks too short.': 'Ce numéro semble trop court.',
-  'Add at least one way to reach you: email, mobile or LinkedIn.': 'Ajoute au moins un moyen de te joindre : e-mail, mobile ou LinkedIn.',
   'Couldn’t save your card. Check your connection and try again.': 'Impossible d’enregistrer ta carte. Vérifie ta connexion et réessaie.',
   'Card updated': 'Carte mise à jour',
   'Your card is ready to share': 'Ta carte est prête à être partagée',
@@ -209,6 +208,11 @@ export const SOCIAL: Record<string, string> = {
   'This card may have been removed, or the link is incomplete.': 'Cette carte a peut-être été retirée, ou le lien est incomplet.',
   'Save contact': 'Enregistrer le contact',
   'Shared with Mastery': 'Partagée avec Mastery',
+  'This website address doesn’t look right.': 'Cette adresse de site ne semble pas correcte.',
+  'Add at least one way to reach you: email, mobile, website or LinkedIn.': 'Ajoute au moins un moyen de te joindre : e-mail, mobile, site web ou LinkedIn.',
+  'Tap to see my contact details and save me to your contacts.': 'Touche pour voir mes coordonnées et m’enregistrer dans tes contacts.',
+  'Save my contact': 'Enregistre mon contact',
+  'Website': 'Site web',
 
   // Year and month themes
   'Your themes': 'Tes thèmes',

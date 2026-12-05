@@ -7,6 +7,7 @@ export type CardFields = {
   email: string
   phone: string
   linkedin: string
+  website: string
 }
 
 export type CardRow = CardFields & {
@@ -15,7 +16,7 @@ export type CardRow = CardFields & {
   updated_at?: string | null
 }
 
-export const EMPTY_CARD: CardFields = { name: '', business_title: '', email: '', phone: '', linkedin: '' }
+export const EMPTY_CARD: CardFields = { name: '', business_title: '', email: '', phone: '', linkedin: '', website: '' }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -34,6 +35,16 @@ export function normalizeLinkedin(raw: string): string {
   return `https://${v}`
 }
 
+// "mysite.com" becomes https://mysite.com; a link with its scheme stays as typed
+export function normalizeWebsite(raw: string): string {
+  const v = raw.trim()
+  if (!v) return ''
+  return /^https?:\/\//i.test(v) ? v : `https://${v}`
+}
+
+// A link shown without https:// and www., and without a lone trailing slash
+export const displayLink = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+
 // Keeps a leading + and the digits; spaces and dashes are only for display.
 export function normalizePhone(raw: string): string {
   const v = raw.trim()
@@ -49,10 +60,11 @@ export function cleanCard(f: CardFields): CardFields {
     email: f.email.trim().toLowerCase(),
     phone: normalizePhone(f.phone),
     linkedin: normalizeLinkedin(f.linkedin),
+    website: normalizeWebsite(f.website),
   }
 }
 
-export type CardProblem = 'name' | 'email' | 'phone' | 'contact'
+export type CardProblem = 'name' | 'email' | 'phone' | 'website' | 'contact'
 
 // What stops a card from being saved, in the order the form shows the fields
 export function cardProblems(f: CardFields): CardProblem[] {
@@ -61,7 +73,8 @@ export function cardProblems(f: CardFields): CardProblem[] {
   if (!c.name) out.push('name')
   if (c.email && !EMAIL.test(c.email)) out.push('email')
   if (c.phone && c.phone.replace('+', '').length < 6) out.push('phone')
-  if (!c.email && !c.phone && !c.linkedin) out.push('contact')
+  if (c.website && !/^https?:\/\/[^\s/.]+\.[^\s]{2,}$/i.test(c.website)) out.push('website')
+  if (!c.email && !c.phone && !c.linkedin && !c.website) out.push('contact')
   return out
 }
 
@@ -88,6 +101,7 @@ export function toVCard(card: CardFields & { url?: string }): string {
     c.business_title && `TITLE:${vEscape(c.business_title)}`,
     c.email && `EMAIL;TYPE=INTERNET:${vEscape(c.email)}`,
     c.phone && `TEL;TYPE=CELL:${vEscape(c.phone)}`,
+    c.website && `URL:${vEscape(c.website)}`,
     c.linkedin && `URL:${vEscape(c.linkedin)}`,
     card.url && `NOTE:${vEscape(card.url)}`,
     'END:VCARD',

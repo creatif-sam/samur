@@ -1,5 +1,5 @@
-import { Download, Linkedin, Mail, MessageCircle, Phone } from 'lucide-react'
-import { whatsappLink, type CardRow } from '@/lib/card'
+import { Download, Globe, Linkedin, Mail, MessageCircle, Phone } from 'lucide-react'
+import { displayLink, whatsappLink, type CardRow } from '@/lib/card'
 
 // The business card as a visitor sees it at /card/<user id>. No hooks, so the
 // server page renders it directly.
@@ -29,7 +29,8 @@ export function PublicCard({ card, t }: { card: CardRow; t: (text: string) => st
           {card.phone && <Row href={`tel:${card.phone}`} icon={<Phone className="h-4 w-4" />} label={t('Call')} value={card.phone} />}
           {whatsapp && <Row href={whatsapp} icon={<MessageCircle className="h-4 w-4" />} label="WhatsApp" value={card.phone} external />}
           {card.email && <Row href={`mailto:${card.email}`} icon={<Mail className="h-4 w-4" />} label={t('Email')} value={card.email} />}
-          {card.linkedin && <Row href={card.linkedin} icon={<Linkedin className="h-4 w-4" />} label="LinkedIn" value={card.linkedin.replace(/^https?:\/\/(www\.)?/, '')} external />}
+          {card.website && <Row href={card.website} icon={<Globe className="h-4 w-4" />} label={t('Website')} value={displayLink(card.website)} external />}
+          {card.linkedin && <Row href={card.linkedin} icon={<Linkedin className="h-4 w-4" />} label="LinkedIn" value={displayLink(card.linkedin)} external />}
         </div>
 
         <p className="pb-5 text-center text-[11px] text-muted-foreground">{t('Shared with Mastery')}</p>

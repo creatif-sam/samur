@@ -1,39 +1,33 @@
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
-import { createClient } from '@/lib/supabase/server'
-import { translate, type Language } from '@/lib/i18n'
-import { isCardId, type CardRow } from '@/lib/card'
+import { translate } from '@/lib/i18n'
+import { loadCard, requestOrigin, visitorLanguage } from '@/lib/cardServer'
 import { PublicCard } from '@/components/card/PublicCard'
 
-// The public business card: what someone sees after scanning the QR code.
-// They are usually not signed in, so the page reads the card as a visitor and
-// speaks the language of their browser.
+// The public business card: what someone sees after scanning the QR code or
+// opening a shared link. They are usually not signed in, so the page reads the
+// card as a visitor and speaks the language of their browser.
 
 type Props = { params: Promise<{ id: string }> }
 
-async function loadCard(id: string): Promise<CardRow | null> {
-  if (!isCardId(id)) return null
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('business_cards')
-    .select('user_id, name, business_title, email, phone, linkedin, avatar_url')
-    .eq('user_id', id)
-    .maybeSingle()
-  if (error) console.error('Business card read failed:', error.message)
-  return (data as CardRow | null) ?? null
-}
-
-async function visitorLanguage(): Promise<Language> {
-  const accept = (await headers()).get('accept-language') ?? ''
-  return accept.toLowerCase().startsWith('fr') ? 'fr' : 'en'
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
-  const card = await loadCard(id)
+  const [card, origin, lang] = await Promise.all([loadCard(id), requestOrigin(), visitorLanguage()])
+  if (!card) return { title: 'Mastery', robots: { index: false, follow: false } }
+
+  const t = (text: string) => translate(lang, text)
+  const title = card.business_title ? `${card.name} · ${card.business_title}` : card.name
+  const description = t('Tap to see my contact details and save me to your contacts.')
+  const url = `${origin}/card/${card.user_id}`
+  // The version makes apps fetch the picture again after the card changes
+  const version = card.updated_at ? `?v=${encodeURIComponent(card.updated_at)}` : ''
+  const image = { url: `${url}/image${version}`, width: 1200, height: 630, alt: card.name }
+
   return {
-    title: card ? `${card.name}${card.business_title ? ` · ${card.business_title}` : ''}` : 'Mastery',
+    title,
+    description,
     robots: { index: false, follow: false },
+    openGraph: { type: 'profile', title, description, url, siteName: 'Mastery', images: [image] },
+    twitter: { card: 'summary_large_image', title, description, images: [image.url] },
   }
 }
 

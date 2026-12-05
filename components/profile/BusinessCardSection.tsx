@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'react-qr-code'
 import { toast } from 'sonner'
-import { Check, Copy, Download, ExternalLink, EyeOff, Linkedin, Loader2, Mail, Phone, Share2 } from 'lucide-react'
+import { Check, Copy, Download, ExternalLink, EyeOff, Globe, Linkedin, Loader2, Mail, Phone, Share2 } from 'lucide-react'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { createClient } from '@/lib/supabase/client'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 import {
-  EMPTY_CARD, cardProblems, cleanCard, sameCard, toVCard, vcardFileName,
+  EMPTY_CARD, cardProblems, cleanCard, displayLink, sameCard, toVCard, vcardFileName,
   type CardFields, type CardProblem,
 } from '@/lib/card'
 
@@ -36,7 +36,7 @@ export default function BusinessCardSection() {
       const [{ data: profile }, { data: card }] = await Promise.all([
         supabase.from('profiles').select('name, avatar_url').eq('id', user.id).maybeSingle(),
         supabase.from('business_cards')
-          .select('name, business_title, email, phone, linkedin')
+          .select('name, business_title, email, phone, linkedin, website')
           .eq('user_id', user.id).maybeSingle(),
       ])
       if (!alive) return
@@ -46,6 +46,7 @@ export default function BusinessCardSection() {
         const c: CardFields = {
           name: card.name ?? '', business_title: card.business_title ?? '',
           email: card.email ?? '', phone: card.phone ?? '', linkedin: card.linkedin ?? '',
+          website: card.website ?? '',
         }
         setFields(c)
         setSaved(c)
@@ -71,7 +72,8 @@ export default function BusinessCardSection() {
     name: tr('Add your name.'),
     email: tr('This email doesn’t look right.'),
     phone: tr('This number looks too short.'),
-    contact: tr('Add at least one way to reach you: email, mobile or LinkedIn.'),
+    website: tr('This website address doesn’t look right.'),
+    contact: tr('Add at least one way to reach you: email, mobile, website or LinkedIn.'),
   }
   const show = (p: CardProblem) => touched && problems.includes(p)
 
@@ -150,7 +152,8 @@ export default function BusinessCardSection() {
         <div className="mt-4 space-y-1.5 text-sm">
           {clean.email && <p className="flex items-center gap-2 min-w-0"><Mail className="w-3.5 h-3.5 shrink-0 opacity-80" /><span className="truncate">{clean.email}</span></p>}
           {clean.phone && <p className="flex items-center gap-2"><Phone className="w-3.5 h-3.5 shrink-0 opacity-80" />{clean.phone}</p>}
-          {clean.linkedin && <p className="flex items-center gap-2 min-w-0"><Linkedin className="w-3.5 h-3.5 shrink-0 opacity-80" /><span className="truncate">{clean.linkedin.replace(/^https?:\/\/(www\.)?/, '')}</span></p>}
+          {clean.website && <p className="flex items-center gap-2 min-w-0"><Globe className="w-3.5 h-3.5 shrink-0 opacity-80" /><span className="truncate">{displayLink(clean.website)}</span></p>}
+          {clean.linkedin && <p className="flex items-center gap-2 min-w-0"><Linkedin className="w-3.5 h-3.5 shrink-0 opacity-80" /><span className="truncate">{displayLink(clean.linkedin)}</span></p>}
         </div>
 
         {live && cardUrl && (
@@ -197,6 +200,10 @@ export default function BusinessCardSection() {
           hint={tr('Start with + and your country code so people can call or WhatsApp you from abroad.')}>
           <input value={fields.phone} onChange={set('phone')} type="tel" inputMode="tel" autoComplete="tel"
             placeholder="+233 24 123 4567" className={inputClass(show('phone'))} />
+        </Field>
+        <Field label={tr('Website')} error={show('website') ? problemText.website : undefined}>
+          <input value={fields.website} onChange={set('website')} type="url" inputMode="url" autoCapitalize="none" autoComplete="url"
+            placeholder="yoursite.com" className={inputClass(show('website'))} />
         </Field>
         <Field label={tr('LinkedIn')}>
           <input value={fields.linkedin} onChange={set('linkedin')} inputMode="url" autoCapitalize="none"

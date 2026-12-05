@@ -11,7 +11,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const supabase = await createClient()
   const { data: card } = await supabase
     .from('business_cards')
-    .select('name, business_title, email, phone, linkedin')
+    .select('name, business_title, email, phone, linkedin, website')
     .eq('user_id', id)
     .maybeSingle()
   if (!card) return new NextResponse('Not found', { status: 404 })
@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const url = new URL(`/card/${id}`, request.url).toString()
   const body = toVCard({
     name: card.name ?? '', business_title: card.business_title ?? '',
-    email: card.email ?? '', phone: card.phone ?? '', linkedin: card.linkedin ?? '', url,
+    email: card.email ?? '', phone: card.phone ?? '', linkedin: card.linkedin ?? '', website: card.website ?? '', url,
   })
   const file = vcardFileName(card.name ?? '')
   return new NextResponse(body, {

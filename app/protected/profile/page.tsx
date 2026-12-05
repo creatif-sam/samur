@@ -202,6 +202,10 @@ export default function ProfilePage() {
     const { data } = supabase.storage.from('avatars').getPublicUrl(path)
     if (data?.publicUrl) {
       await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', profile.id)
+      // The business card shows the same photo; nothing happens without a card
+      await supabase.from('business_cards')
+        .update({ avatar_url: data.publicUrl, updated_at: new Date().toISOString() })
+        .eq('user_id', profile.id)
       setProfile({ ...profile, avatar_url: data.publicUrl })
     }
     setUploading(false)
