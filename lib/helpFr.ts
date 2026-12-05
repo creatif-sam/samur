@@ -88,7 +88,7 @@ export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   // ── Profil ──
   'profile.partner': { title: 'Partenaire de redevabilité', text: 'Relie-toi à une personne de confiance en invitant son e-mail. Une fois connectés, vous pouvez partager objectifs, notes, publications et bilans, et voir vos séries. Tu peux te déconnecter à tout moment.' },
   'profile.currency': { title: 'Devise', text: 'La devise utilisée pour les montants de ton agenda Argent.' },
-  'profile.businessCard': { title: 'Carte de visite', text: 'Crée une carte de visite numérique avec un code QR. Partage son lien, ou laisse quelqu’un scanner le code, pour montrer tes coordonnées.' },
+  'profile.businessCard': { title: 'Carte de visite', text: 'Crée une carte de visite numérique avec un code QR. Partage son lien, ou laisse quelqu’un scanner le code : il voit tes coordonnées et peut t’enregistrer dans ses contacts en un geste.' },
   'profile.notifications': { title: 'Notifications', text: 'Choisis de quoi tu es informé, active les alertes sur ce téléphone, fixe des heures calmes, et envoie-toi un aperçu du résumé du dimanche par e-mail.' },
   'profile.deleteData': { title: 'Supprimer certaines données', text: 'Supprime définitivement un type de données que tu choisis, comme les objectifs ou les méditations, et garde ton compte. Action irréversible.' },
   'profile.themes': { title: 'Thèmes de l’année et du mois', text: 'Ta parole et ton verset pour l’année. Un thème d’année peut commencer avant janvier : indique le jour où tu as commencé à le vivre. Le thème du mois ne s’affiche que pendant son mois.' },

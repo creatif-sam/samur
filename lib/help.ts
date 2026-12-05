@@ -293,7 +293,7 @@ export const HELP = {
   },
   'profile.businessCard': {
     title: 'Business card',
-    text: 'Make a digital business card with a QR code. Share its link, or let someone scan the code, to show your details.',
+    text: 'Make a digital business card with a QR code. Share its link, or let someone scan the code: they see your details and can save you to their contacts in one tap.',
   },
   'profile.notifications': {
     title: 'Notifications',

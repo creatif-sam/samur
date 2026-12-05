@@ -118,8 +118,6 @@ export const SHARED: Record<string, string> = {
   'Theme of the Month · {currentMonth}': 'Thème du mois · {currentMonth}',
 
   // Business card, error and offline pages
-  'Error: {message} (ID: {id})': 'Erreur : {message} (ID : {id})',
-  'Card not found in database.': 'Carte introuvable.',
   'Email': 'E-mail',
   'Call': 'Appeler',
   'LinkedIn': 'LinkedIn',
