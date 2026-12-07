@@ -119,7 +119,8 @@ export default function GuidedPrayerSession({ state, userId, myName, partnerId, 
     if (!error) {
       if (prayed.length) {
         const supabase = createClient()
-        void logPrayers(supabase, prayed.map(i => i.id), new Date(end).toISOString())
+        // Logged before onSaved, so the counts on the Prayer tab include this session
+        await logPrayers(supabase, prayed.map(i => i.id), new Date(end).toISOString())
         // Your partner hears that you prayed for their requests
         const theirs = prayed.filter(i => i.partner)
         if (theirs.length && partnerId) {

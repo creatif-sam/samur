@@ -25,11 +25,19 @@ export interface PrayerRequest {
   verse_text?: string | null
 }
 
-// Who prayed for a request: your own last time, and your partner's prayers for your shared ones
+// Who prayed for a request: how often and when you last did, and your partner's
+// prayers for your shared ones
 export interface PrayerHistory {
   lastPrayed: Record<string, string>              // request id -> when you last prayed for it
+  myPrayers: Record<string, { count: number; last: string }>
   partnerPrayers: Record<string, { count: number; last: string }>
 }
+
+export const EMPTY_HISTORY: PrayerHistory = { lastPrayed: {}, myPrayers: {}, partnerPrayers: {} }
+
+// Every prayer anyone logged for a request: yours and your partner's
+export const timesPrayed = (h: PrayerHistory, id: string) =>
+  (h.myPrayers[id]?.count ?? 0) + (h.partnerPrayers[id]?.count ?? 0)
 
 const missing = (msg?: string) => !!msg && /schema cache|does not exist|could not find the (table|.* column)/i.test(msg)
 export const isMissingPrayerUpdate = missing
@@ -51,33 +59,85 @@ export async function loadPartnerRequests(supabase: SupabaseClient, partnerId: s
   return (data ?? []) as PrayerRequest[]
 }
 
+// Supabase returns at most 1,000 rows per request, so reads go page by page
+const PAGE = 1000
+const MAX_PAGES = 50
+
+async function readPages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>) {
+  const rows: T[] = []
+  for (let n = 0; n < MAX_PAGES; n++) {
+    const { data, error } = await page(n * PAGE, n * PAGE + PAGE - 1)
+    if (error) return n ? { rows, error: null } : { rows, error }
+    rows.push(...((data ?? []) as T[]))
+    if (!data || data.length < PAGE) break
+  }
+  return { rows, error: null }
+}
+
+// The totals come from the prayer_request_counts view: one row per request and
+// person, however long the log is (20261207_prayer_request_counts.sql). Until that
+// migration is run, the log itself is read and counted here.
 export async function loadHistory(supabase: SupabaseClient, userId: string, ownIds: string[]): Promise<PrayerHistory> {
   const device = loadLastPrayed()
-  const { data, error } = await supabase.from('prayer_request_prayers').select('request_id, user_id, prayed_at')
-    .order('prayed_at', { ascending: false }).limit(2000)
-  if (error) return { lastPrayed: device, partnerPrayers: {} }
-  return mergeHistory((data ?? []) as PrayerLog[], userId, ownIds, device)
+  const counts = await readPages<PrayerCount>((from, to) => supabase.from('prayer_request_counts')
+    .select('request_id, user_id, times, last_prayed')
+    .order('request_id', { ascending: true }).order('user_id', { ascending: true })
+    .range(from, to))
+  if (!counts.error) return mergeCounts(counts.rows, userId, ownIds, device)
+  if (!missing(counts.error.message)) return { ...EMPTY_HISTORY, lastPrayed: device }
+
+  const logs = await readPages<PrayerLog>((from, to) => supabase.from('prayer_request_prayers')
+    .select('request_id, user_id, prayed_at')
+    .order('prayed_at', { ascending: false })
+    .order('request_id', { ascending: true })
+    .order('user_id', { ascending: true })
+    .range(from, to))
+  if (logs.error) return { ...EMPTY_HISTORY, lastPrayed: device }
+  return mergeHistory(logs.rows, userId, ownIds, device)
 }
 
 export type PrayerLog = { request_id: string; user_id: string; prayed_at: string }
+export type PrayerCount = { request_id: string; user_id: string; times: number; last_prayed: string }
 
-// Pure: your latest prayer per request (newest of server and this device) and your
-// partner's prayers on your own requests
-export function mergeHistory(logs: PrayerLog[], userId: string, ownIds: string[], device: Record<string, string> = {}): PrayerHistory {
-  const lastPrayed: Record<string, string> = { ...device }
-  const partnerPrayers: PrayerHistory['partnerPrayers'] = {}
-  const own = new Set(ownIds)
+// Pure: the log counted per request and person, as the view does
+export function countLogs(logs: PrayerLog[]): PrayerCount[] {
+  const byKey = new Map<string, PrayerCount>()
   for (const l of logs) {
-    if (l.user_id === userId) {
-      if (!lastPrayed[l.request_id] || lastPrayed[l.request_id] < l.prayed_at) lastPrayed[l.request_id] = l.prayed_at
-    } else if (own.has(l.request_id)) {
-      const p = (partnerPrayers[l.request_id] ??= { count: 0, last: l.prayed_at })
-      p.count++
-      if (p.last < l.prayed_at) p.last = l.prayed_at
+    const key = `${l.request_id} ${l.user_id}`
+    const c = byKey.get(key)
+    if (!c) byKey.set(key, { request_id: l.request_id, user_id: l.user_id, times: 1, last_prayed: l.prayed_at })
+    else {
+      c.times++
+      if (Date.parse(c.last_prayed) < Date.parse(l.prayed_at)) c.last_prayed = l.prayed_at
     }
   }
-  return { lastPrayed, partnerPrayers }
+  return [...byKey.values()]
 }
+
+// Pure: how often you prayed for each request and when last (newest of server and
+// this device), and your partner's prayers on your own requests
+export function mergeCounts(counts: PrayerCount[], userId: string, ownIds: string[], device: Record<string, string> = {}): PrayerHistory {
+  const lastPrayed: Record<string, string> = { ...device }
+  const myPrayers: PrayerHistory['myPrayers'] = {}
+  const partnerPrayers: PrayerHistory['partnerPrayers'] = {}
+  const own = new Set(ownIds)
+  for (const c of counts) {
+    if (!c.times) continue
+    // Postgres writes "+00:00"; the device writes "Z": compare them as one form
+    const last = new Date(c.last_prayed).toISOString()
+    if (c.user_id === userId) {
+      myPrayers[c.request_id] = { count: c.times, last }
+      const known = lastPrayed[c.request_id]
+      if (!known || Date.parse(known) < Date.parse(last)) lastPrayed[c.request_id] = last
+    } else if (own.has(c.request_id)) {
+      partnerPrayers[c.request_id] = { count: c.times, last }
+    }
+  }
+  return { lastPrayed, myPrayers, partnerPrayers }
+}
+
+export const mergeHistory = (logs: PrayerLog[], userId: string, ownIds: string[], device: Record<string, string> = {}) =>
+  mergeCounts(countLogs(logs), userId, ownIds, device)
 
 // Record that these requests were prayed for (on this device too, so it works offline)
 // One insert per request, so one refused row (e.g. a request un-shared meanwhile) loses nothing else

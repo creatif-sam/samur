@@ -229,7 +229,7 @@ export const HELP = {
   },
   'prayer.requests': {
     title: 'Prayer requests',
-    text: 'List what you are praying for, with a promise verse if you like. Share one and your partner can pray for it too. When God answers, mark it answered; it moves to your testimonies.',
+    text: 'List what you are praying for, with a promise verse if you like. The number beside each is how often you prayed for it. Share one so your partner prays too. When God answers, mark it answered; it moves to your testimonies.',
   },
   'prayer.partner': {
     title: 'Pray for your partner',

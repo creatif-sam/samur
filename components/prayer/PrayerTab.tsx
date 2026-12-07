@@ -24,7 +24,7 @@ import RequestModal, { CATEGORY_COLORS, CATEGORY_LABELS, type RequestDraft } fro
 import PrayerReminders from './PrayerReminders'
 import { composePost } from '@/lib/posts'
 import {
-  answeredAfter, isMissingPrayerUpdate, loadHistory, loadPartner, loadPartnerRequests, sinceLabel,
+  EMPTY_HISTORY, answeredAfter, isMissingPrayerUpdate, loadHistory, loadPartner, loadPartnerRequests, sinceLabel, timesPrayed,
   type PrayerHistory, type PrayerRequest,
 } from '@/lib/prayer/requests'
 
@@ -90,9 +90,10 @@ function MarkAnsweredModal({ request, onClose, onSave }: { request: PrayerReques
 
 // One prayer request. Yours can be prayed for, edited, marked answered or removed;
 // your partner's shared ones can be prayed for.
-function RequestCard({ req, lastPrayed, partnerPrayed, partnerName, onPray, onEdit, onMarkAnswered, onDelete }: {
+function RequestCard({ req, lastPrayed, myPrayed, partnerPrayed, partnerName, onPray, onEdit, onMarkAnswered, onDelete }: {
   req: PrayerRequest
   lastPrayed?: string
+  myPrayed?: { count: number; last: string }
   partnerPrayed?: { count: number; last: string }
   partnerName?: string | null
   onPray: (r: PrayerRequest) => void
@@ -103,6 +104,7 @@ function RequestCard({ req, lastPrayed, partnerPrayed, partnerName, onPray, onEd
   const { tr } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const mine = !!onEdit
+  const times = myPrayed?.count ?? 0
 
   return (
     <div className="bg-background rounded-2xl border shadow-sm overflow-hidden">
@@ -131,6 +133,14 @@ function RequestCard({ req, lastPrayed, partnerPrayed, partnerName, onPray, onEd
               </span>
             )}
           </p>
+        </div>
+        {/* How many times you have prayed for it */}
+        <div
+          className={`flex-shrink-0 min-w-[3rem] rounded-xl px-2 py-1.5 text-center ${times ? 'bg-violet-50 dark:bg-violet-500/15' : 'bg-muted/60'}`}
+          aria-label={tr('You prayed {n} {n:time|times}', { n: times })}
+        >
+          <p className={`text-base font-black leading-none ${times ? 'text-violet-700 dark:text-violet-300' : 'text-muted-foreground'}`}>{times}</p>
+          <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">{tr('{n:time|times}', { n: times })}</p>
         </div>
       </button>
       {expanded && (
@@ -369,7 +379,7 @@ export default function PrayerTab(): JSX.Element {
   const [partner, setPartner] = useState<{ id: string; name: string | null } | null>(null)
   const [myName, setMyName] = useState<string | null>(null)
   const [partnerRequests, setPartnerRequests] = useState<PrayerRequest[]>([])
-  const [history, setHistory] = useState<PrayerHistory>({ lastPrayed: {}, partnerPrayers: {} })
+  const [history, setHistory] = useState<PrayerHistory>(EMPTY_HISTORY)
   const [testified, setTestified] = useState<Set<string>>(() => new Set())
   useEffect(() => {
     try { setTestified(new Set(JSON.parse(localStorage.getItem('prayer-testimonies') ?? '[]'))) } catch { /* storage unavailable */ }
@@ -529,7 +539,9 @@ export default function PrayerTab(): JSX.Element {
   // An answered prayer shared as a post, to encourage your partner
   async function shareTestimony(req: PrayerRequest) {
     const after = req.answered_at ? answeredAfter(req.created_at, req.answered_at) : ''
-    const body = [`🙏 ${req.title}`, req.answer_note, after].filter(Boolean).join('\n')
+    const n = timesPrayed(history, req.id)
+    const prayed = n ? tr('Prayed for {n} {n:time|times}', { n }) : ''
+    const body = [`🙏 ${req.title}`, req.answer_note, [prayed, after].filter(Boolean).join(' · ')].filter(Boolean).join('\n')
     try {
       const res = await fetch('/api/posts', {
         method: 'POST',
@@ -747,6 +759,7 @@ export default function PrayerTab(): JSX.Element {
                 key={req.id}
                 req={req}
                 lastPrayed={history.lastPrayed[req.id]}
+                myPrayed={history.myPrayers[req.id]}
                 partnerPrayed={history.partnerPrayers[req.id]}
                 partnerName={partner?.name}
                 onMarkAnswered={setMarkAnsweringReq}
@@ -773,6 +786,7 @@ export default function PrayerTab(): JSX.Element {
                 key={req.id}
                 req={req}
                 lastPrayed={history.lastPrayed[req.id]}
+                myPrayed={history.myPrayers[req.id]}
                 onPray={r => openGuidedSetup(r.id)}
               />
             ))}
@@ -799,6 +813,13 @@ export default function PrayerTab(): JSX.Element {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium">{req.title}</p>
                       {req.answer_note && <p className="text-xs text-muted-foreground mt-1 italic">{req.answer_note}</p>}
+                      {timesPrayed(history, req.id) > 0 && (
+                        <p className="mt-1.5 text-[11px] text-muted-foreground">
+                          {history.partnerPrayers[req.id]?.count
+                            ? tr('Prayed for {n} {n:time|times}, together with {name}', { n: timesPrayed(history, req.id), name: partner?.name || tr('your partner') })
+                            : tr('Prayed for {n} {n:time|times}', { n: timesPrayed(history, req.id) })}
+                        </p>
+                      )}
                       {req.answered_at && (
                         <p className="mt-1.5 text-[11px] font-bold text-green-700 dark:text-green-400">
                           {answeredAfter(req.created_at, req.answered_at)}
