@@ -1,6 +1,6 @@
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
-import type { Language } from '@/lib/i18n'
+import { languageFromHeader, VISITOR_LANGUAGE_COOKIE, type Language } from '@/lib/i18n'
 import { isCardId, type CardRow } from '@/lib/card'
 
 // Server side of the public business card: reading a card as a visitor, the
@@ -28,7 +28,9 @@ export async function requestOrigin(): Promise<string> {
   return `${proto}://${host}`
 }
 
+// The language they picked on a public page, otherwise their browser's
 export async function visitorLanguage(): Promise<Language> {
-  const accept = (await headers()).get('accept-language') ?? ''
-  return accept.toLowerCase().startsWith('fr') ? 'fr' : 'en'
+  const picked = (await cookies()).get(VISITOR_LANGUAGE_COOKIE)?.value
+  if (picked === 'fr' || picked === 'en') return picked
+  return languageFromHeader((await headers()).get('accept-language'))
 }

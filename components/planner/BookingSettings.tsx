@@ -8,7 +8,7 @@ import { useTranslation } from '@/contexts/TranslationContext'
 import { HelpTip } from '@/components/ui/help-tip'
 import { formatMinutes, parseMinutes } from '@/lib/planner/tasks'
 import {
-  BUFFERS, DEFAULT_BOOKING, DURATIONS, HORIZONS, NOTICES, isSlug, slugify, validZone,
+  BUFFERS, DEFAULT_BOOKING, DURATIONS, HORIZONS, NOTICES, isSlug, offeredDurations, slugify, validZone,
   type BookingSettings as Settings,
 } from '@/lib/booking/slots'
 
@@ -18,7 +18,15 @@ import {
 
 interface Upcoming { id: string; start_at: string; end_at: string; guest_name: string; guest_email: string; note: string }
 
-const FIELDS = 'enabled, slug, title, intro, duration_minutes, from_minutes, to_minutes, weekdays, buffer_minutes, min_notice_hours, days_ahead, timezone'
+// The settings out of a saved row (which also has user_id and dates)
+const KEYS = [...Object.keys(DEFAULT_BOOKING), 'slug'] as (keyof Settings)[]
+function fromRow(row: Record<string, unknown>): Settings {
+  const out: Record<string, unknown> = { ...DEFAULT_BOOKING }
+  for (const k of KEYS) if (row[k] !== undefined && row[k] !== null) out[k] = row[k]
+  const settings = out as unknown as Settings
+  const durations = offeredDurations(settings)
+  return { ...settings, durations, duration_minutes: durations[0] }
+}
 const WEEK = [1, 2, 3, 4, 5, 6, 0] // Monday first
 const missingTable = (e: { code?: string; message?: string } | null) =>
   !!e && (e.code === 'PGRST205' || e.code === '42P01' || /schema cache|does not exist/i.test(e.message ?? ''))
@@ -40,7 +48,7 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
     ;(async () => {
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
       const [{ data, error }, list] = await Promise.all([
-        supabase.from('booking_pages').select(FIELDS).eq('user_id', userId).maybeSingle(),
+        supabase.from('booking_pages').select('*').eq('user_id', userId).maybeSingle(),
         supabase.from('bookings').select('id, start_at, end_at, guest_name, guest_email, note')
           .eq('host_id', userId).eq('status', 'confirmed').gte('end_at', new Date().toISOString())
           .order('start_at').limit(50),
@@ -48,9 +56,9 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
       if (!live) return
       if (missingTable(error)) { setUnavailable(true); return }
       if (error) toast.error(tr('Couldn\'t load your booking page'))
-      const row = data as Settings | null
+      const row = data as Record<string, unknown> | null
       const start: Settings = row
-        ? { ...DEFAULT_BOOKING, ...row, weekdays: row.weekdays ?? DEFAULT_BOOKING.weekdays }
+        ? fromRow(row)
         : { ...DEFAULT_BOOKING, slug: slugify(myName || 'my-page'), timezone: zone }
       setSettings(start)
       setSaved(row ? start : null)
@@ -62,6 +70,14 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
   const link = saved?.enabled && typeof window !== 'undefined' ? `${window.location.origin}/book/${saved.slug}` : null
   const dirty = !!settings && JSON.stringify(settings) !== JSON.stringify(saved)
   const timesValid = !!settings && settings.to_minutes - settings.from_minutes >= settings.duration_minutes
+  // Lengths a visitor can pick; the shortest is shown first, and one always stays
+  const toggleLength = (m: number) => {
+    if (!settings) return
+    const next = settings.durations.includes(m)
+      ? settings.durations.filter(x => x !== m)
+      : [...settings.durations, m].sort((a, b) => a - b)
+    if (next.length) update({ durations: next, duration_minutes: next[0] })
+  }
   const update = (patch: Partial<Settings>) => {
     setSettings(s => (s ? { ...s, ...patch } : s))
     if ('slug' in patch) setSlugError('')
@@ -201,12 +217,13 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
               </div>
 
               <div className="space-y-1.5">
-                <p className={label}>{tr('Length')}</p>
+                <p className={label}>{tr('Lengths people can pick')}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {DURATIONS.map(m => (
-                    <button key={m} onClick={() => update({ duration_minutes: m })} aria-pressed={settings.duration_minutes === m} className={chip(settings.duration_minutes === m)}>{minutes(m)}</button>
+                    <button key={m} onClick={() => toggleLength(m)} aria-pressed={settings.durations.includes(m)} className={chip(settings.durations.includes(m))}>{minutes(m)}</button>
                   ))}
                 </div>
+                <p className="text-[11px] text-muted-foreground">{tr('Pick one or more. Each visitor chooses the one they need.')}</p>
               </div>
 
               <div className="space-y-1.5">

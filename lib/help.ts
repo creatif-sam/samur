@@ -125,7 +125,7 @@ export const HELP = {
   },
   'planner.booking': {
     title: 'Booking page',
-    text: 'People open your link and book a free time from your planner, within the hours and days you choose. Each booking lands in your planner, and you get a notification and an email. Cancel one here and they get an email.',
+    text: 'People open your link, pick a length and book a free time from your planner, within your hours and days. Each booking lands in your planner, with a notification and an email. Cancel one here and they get an email.',
   },
   'planner.quickadd': {
     title: 'Quick add',

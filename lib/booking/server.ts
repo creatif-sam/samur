@@ -8,7 +8,7 @@ import { expandDays, formatMinutes, parseMinutes, type PlannerDayRow, type Plann
 import { fetchRecurringRows } from '@/lib/planner/queries'
 import { addTaskToDay } from '@/lib/planner/addTask'
 import {
-  DEFAULT_BOOKING, bookingWindow, freeSlots, isSlug, utcToZoned,
+  DEFAULT_BOOKING, bookingWindow, freeSlots, isSlug, offeredDurations, utcToZoned,
   type BookingSettings, type BusyDay,
 } from '@/lib/booking/slots'
 
@@ -38,19 +38,21 @@ export interface BookingRow {
   created_at: string
 }
 
-const PAGE_FIELDS = 'user_id, enabled, slug, title, intro, duration_minutes, from_minutes, to_minutes, weekdays, buffer_minutes, min_notice_hours, days_ahead, timezone'
 
 // A published page by its link; null when it doesn't exist or is switched off
 export async function loadBookingPage(service: SupabaseClient, slug: string): Promise<BookingPage | null> {
   const key = slug.toLowerCase()
   if (!isSlug(key)) return null
-  const { data, error } = await service.from('booking_pages').select(PAGE_FIELDS).eq('slug', key).maybeSingle()
+  const { data, error } = await service.from('booking_pages').select('*').eq('slug', key).maybeSingle()
   if (error) console.error('Booking page read failed:', error.message)
   if (!data || !data.enabled) return null
   const { data: profile } = await service.from('profiles').select('name, avatar_url').eq('id', data.user_id).maybeSingle()
+  const durations = offeredDurations(data)
   return {
     ...DEFAULT_BOOKING,
     ...data,
+    durations,
+    duration_minutes: durations.includes(data.duration_minutes) ? data.duration_minutes : durations[0],
     weekdays: Array.isArray(data.weekdays) ? data.weekdays : DEFAULT_BOOKING.weekdays,
     host_name: (profile?.name as string | null) || 'Mastery',
     avatar_url: (profile?.avatar_url as string | null) ?? null,
@@ -90,8 +92,12 @@ async function busyDays(service: SupabaseClient, page: BookingPage, now: Date): 
   })
 }
 
+// The free start times for each length the page offers, keyed by minutes
 export async function loadSlots(service: SupabaseClient, page: BookingPage, now = new Date()) {
-  return freeSlots(await busyDays(service, page, now), page, now)
+  const days = await busyDays(service, page, now)
+  const out: Record<number, string[]> = {}
+  for (const d of page.durations) out[d] = freeSlots(days, { ...page, duration_minutes: d }, now)
+  return out
 }
 
 export type CreateResult =
@@ -104,13 +110,15 @@ export async function createBooking(
   service: SupabaseClient,
   page: BookingPage,
   startIso: string,
+  duration: number,
   guest: { name: string; email: string; note: string; timezone: string; language: 'en' | 'fr' },
 ): Promise<CreateResult> {
-  const slots = await loadSlots(service, page)
+  if (!page.durations.includes(duration)) return { ok: false, reason: 'failed' }
+  const slots = (await loadSlots(service, page))[duration] ?? []
   const start = new Date(startIso)
   if (Number.isNaN(start.getTime()) || !slots.includes(start.toISOString())) return { ok: false, reason: 'taken' }
 
-  const end = new Date(start.getTime() + page.duration_minutes * 60000)
+  const end = new Date(start.getTime() + duration * 60000)
   const local = utcToZoned(start, page.timezone)
   const taskId = `booking-${crypto.randomUUID()}`
   const { data, error } = await service.from('bookings').insert({
@@ -119,7 +127,7 @@ export async function createBooking(
     end_at: end.toISOString(),
     day: local.day,
     start_minutes: local.minutes,
-    end_minutes: local.minutes + page.duration_minutes,
+    end_minutes: local.minutes + duration,
     guest_name: guest.name,
     guest_email: guest.email,
     note: guest.note,
@@ -133,7 +141,7 @@ export async function createBooking(
     return { ok: false, reason: 'failed' }
   }
 
-  const endMinutes = (local.minutes + page.duration_minutes) % 1440
+  const endMinutes = (local.minutes + duration) % 1440
   const task: PlannerTask = {
     id: taskId,
     text: `📅 ${guest.name}${page.title ? ` · ${page.title}` : ''}`,

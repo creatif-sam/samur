@@ -42,7 +42,7 @@ export default async function BookPage({ params }: Props) {
     )
   }
 
-  let slots: string[] = []
+  let slots: Record<number, string[]> = {}
   try {
     slots = await loadSlots(service, page)
   } catch (err) {
@@ -56,6 +56,7 @@ export default async function BookPage({ params }: Props) {
       host={{ name: page.host_name, avatar: page.avatar_url }}
       title={page.title}
       intro={page.intro}
+      durations={page.durations}
       duration={page.duration_minutes}
       initialSlots={slots}
     />

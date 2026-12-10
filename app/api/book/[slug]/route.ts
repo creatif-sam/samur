@@ -42,7 +42,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     .gte('start_at', new Date().toISOString())
   if ((count ?? 0) >= MAX_PER_GUEST) return NextResponse.json({ error: 'too_many' }, { status: 429 })
 
-  const result = await createBooking(service, page, body.start, { ...guest, timezone, language })
+  // The length they picked; an older page without a choice uses its one length
+  const duration = Number(body.duration) || page.duration_minutes
+  const result = await createBooking(service, page, body.start, duration, { ...guest, timezone, language })
   if (!result.ok) {
     return NextResponse.json({ error: result.reason }, { status: result.reason === 'taken' ? 409 : 500 })
   }

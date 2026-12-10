@@ -12,7 +12,8 @@ export interface BookingSettings {
   slug: string
   title: string
   intro: string
-  duration_minutes: number
+  duration_minutes: number  // the length shown first
+  durations: number[]       // the lengths a visitor can pick from
   from_minutes: number
   to_minutes: number
   weekdays: number[]        // 0 = Sunday … 6 = Saturday
@@ -27,6 +28,7 @@ export const DEFAULT_BOOKING: Omit<BookingSettings, 'slug'> = {
   title: '',
   intro: '',
   duration_minutes: 30,
+  durations: [30, 60],
   from_minutes: 9 * 60,
   to_minutes: 17 * 60,
   weekdays: [1, 2, 3, 4, 5],
@@ -36,7 +38,7 @@ export const DEFAULT_BOOKING: Omit<BookingSettings, 'slug'> = {
   timezone: 'UTC',
 }
 
-export const DURATIONS = [15, 30, 45, 60, 90]
+export const DURATIONS = [15, 30, 45, 60, 90, 120]
 export const BUFFERS = [0, 10, 15, 30]
 export const NOTICES = [0, 2, 12, 24, 48]
 export const HORIZONS = [7, 14, 30, 60]
@@ -92,6 +94,14 @@ export function utcToZoned(at: Date, timeZone: string) {
 
 export const validZone = (tz: string) => {
   try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true } catch { return false }
+}
+
+// The lengths a page offers, shortest first; the single length of an older page otherwise
+export function offeredDurations(settings: Pick<BookingSettings, 'duration_minutes'> & { durations?: number[] | null }) {
+  const list = (Array.isArray(settings.durations) ? settings.durations : [])
+    .filter(d => Number.isInteger(d) && d >= 10 && d <= 240)
+  const unique = [...new Set(list.length ? list : [settings.duration_minutes])]
+  return unique.sort((a, b) => a - b)
 }
 
 // ── Free slots ──

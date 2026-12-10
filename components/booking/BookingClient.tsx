@@ -2,13 +2,14 @@
 
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowLeft, CalendarCheck, CalendarPlus, ChevronLeft, ChevronRight, Clock, Globe, Loader2 } from 'lucide-react'
-import { localeFor, translate, type Language, type Vars } from '@/lib/i18n'
+import { localeFor, translate, VISITOR_LANGUAGE_COOKIE, type Language, type Vars } from '@/lib/i18n'
 import { slotsByDay, utcToZoned } from '@/lib/booking/slots'
 import { bookingIcs } from '@/lib/booking/ics'
 
-// The visitor's side of a booking page: a month calendar of the days with free
-// times, the times on the chosen day, then a short form. Everything shows in the
-// visitor's own time zone; the server only ever deals in exact instants.
+// The visitor's side of a booking page: how long they need, a month calendar of
+// the days with free times, the times on the chosen day, then a short form.
+// Everything shows in the visitor's own time zone and language (English or French,
+// from their browser, with a switch); the server only ever deals in exact instants.
 
 interface Props {
   slug: string
@@ -16,8 +17,9 @@ interface Props {
   host: { name: string; avatar: string | null }
   title: string
   intro: string
-  duration: number
-  initialSlots: string[]
+  durations: number[]                       // the lengths they can pick, shortest first
+  duration: number                          // the one picked to start with
+  initialSlots: Record<number, string[]>    // free start times for each length
 }
 
 interface Booked { id: string; start_at: string; end_at: string; manage_url: string; emailed: boolean }
@@ -37,12 +39,23 @@ const shiftMonth = (month: string, by: number) => {
 const noonUtc = (day: string) => new Date(`${day}T12:00:00Z`)
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-export function BookingClient({ slug, lang, host, title, intro, duration, initialSlots }: Props) {
+// "30 min", "1 h", "1 h 30 min"
+export function lengthLabel(minutes: number, t: (text: string, vars?: Vars) => string) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (!h) return t('{n} min', { n: m })
+  return m ? t('{h} h {m} min', { h, m }) : t('{h} h', { h })
+}
+
+export function BookingClient({ slug, lang: initialLang, host, title, intro, durations, duration: initialDuration, initialSlots }: Props) {
+  const [lang, setLang] = useState(initialLang)
   const t = (text: string, vars?: Vars) => translate(lang, text, vars)
   const locale = localeFor(lang)
   const zone = useSyncExternalStore(noSubscribe, browserZone, () => null)
 
-  const [slots, setSlots] = useState(initialSlots)
+  const [slotsByLength, setSlotsByLength] = useState(initialSlots)
+  const [duration, setDuration] = useState(initialDuration)
+  const slots = useMemo(() => slotsByLength[duration] ?? [], [slotsByLength, duration])
   const [month, setMonth] = useState<string | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
@@ -68,8 +81,22 @@ export function BookingClient({ slug, lang, host, title, intro, duration, initia
   async function refreshSlots() {
     try {
       const res = await fetch(`/api/book/${slug}`, { cache: 'no-store' })
-      if (res.ok) setSlots(((await res.json()) as { slots: string[] }).slots)
+      if (res.ok) setSlotsByLength(((await res.json()) as { slots: Record<number, string[]> }).slots)
     } catch { /* keep what we have */ }
+  }
+
+  // Their pick stays for the next visit, and the server renders the page in it
+  function pickLanguage(next: Language) {
+    setLang(next)
+    document.documentElement.lang = next
+    document.cookie = `${VISITOR_LANGUAGE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`
+  }
+
+  function pickLength(minutes: number) {
+    setDuration(minutes)
+    setError('')
+    // Keep the day when it still has a time that fits
+    if (day && zone && !slotsByDay(slotsByLength[minutes] ?? [], zone).has(day)) setDay(null)
   }
 
   function pickDay(key: string) {
@@ -94,7 +121,7 @@ export function BookingClient({ slug, lang, host, title, intro, duration, initia
       const res = await fetch(`/api/book/${slug}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, start: chosen, timezone: zone, lang }),
+        body: JSON.stringify({ ...form, start: chosen, duration, timezone: zone, lang }),
       })
       if (res.ok) {
         setBooked(((await res.json()) as { booking: Booked }).booking)
@@ -133,8 +160,7 @@ export function BookingClient({ slug, lang, host, title, intro, duration, initia
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  const whenLine = (iso: string) => {
-    const end = new Date(new Date(iso).getTime() + duration * 60000).toISOString()
+  const whenLine = (iso: string, end = new Date(new Date(iso).getTime() + duration * 60000).toISOString()) => {
     return `${dayLabel(utcToZoned(new Date(iso), zone ?? 'UTC').day)} · ${timeLabel(iso)} – ${timeLabel(end)}`
   }
 
@@ -142,8 +168,17 @@ export function BookingClient({ slug, lang, host, title, intro, duration, initia
     <main className="min-h-screen bg-[#F7F5FB] dark:bg-background px-4 py-6 sm:py-10">
       <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-[2rem] bg-background shadow-xl">
         {/* Who and what */}
-        <header className="bg-gradient-to-br from-violet-600 to-indigo-700 px-6 py-7 text-white">
-          <div className="flex items-center gap-4">
+        <header className="relative bg-gradient-to-br from-violet-600 to-indigo-700 px-6 py-7 text-white">
+          {/* English or French */}
+          <div className="absolute right-4 top-4 flex rounded-full bg-white/15 p-0.5 text-[11px] font-bold" role="group" aria-label={t('Language')}>
+            {(['en', 'fr'] as const).map(l => (
+              <button key={l} type="button" onClick={() => pickLanguage(l)} aria-pressed={lang === l} lang={l}
+                className={`rounded-full px-2.5 py-1 transition-colors ${lang === l ? 'bg-white text-violet-700' : 'text-white/85 hover:text-white'}`}>
+                {l === 'en' ? 'EN' : 'FR'}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-4 pr-20">
             {host.avatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={host.avatar} alt="" className="h-16 w-16 shrink-0 rounded-full border-[3px] border-white/80 object-cover" />
@@ -158,7 +193,7 @@ export function BookingClient({ slug, lang, host, title, intro, duration, initia
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1"><Clock className="h-3.5 w-3.5" />{t('{n} min', { n: duration })}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1"><Clock className="h-3.5 w-3.5" />{durations.length > 1 && step === 'pick' ? durations.map(d => lengthLabel(d, t)).join(' · ') : lengthLabel(duration, t)}</span>
             {zone && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1"><Globe className="h-3.5 w-3.5" />{zoneLabel}</span>}
           </div>
           {intro && step === 'pick' && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-white/90">{intro}</p>}
@@ -170,7 +205,7 @@ export function BookingClient({ slug, lang, host, title, intro, duration, initia
           <section className="px-6 py-10 text-center">
             <CalendarCheck className="mx-auto h-12 w-12 text-emerald-500" />
             <h2 className="mt-3 text-xl font-bold">{t('You are booked')}</h2>
-            <p className="mt-2 text-sm font-semibold">{whenLine(booked.start_at)}</p>
+            <p className="mt-2 text-sm font-semibold">{whenLine(booked.start_at, booked.end_at)}</p>
             <p className="mt-1 text-xs text-muted-foreground">{t('Times in {zone}', { zone: zoneLabel })}</p>
             <p className="mx-auto mt-4 max-w-sm text-sm text-muted-foreground">
               {booked.emailed
@@ -196,7 +231,7 @@ export function BookingClient({ slug, lang, host, title, intro, duration, initia
             </button>
             <div className="mt-4 rounded-2xl bg-violet-50 px-4 py-3 dark:bg-violet-950/40">
               <p className="text-sm font-bold">{whenLine(chosen)}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t('{n} min', { n: duration })} · {zoneLabel}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{lengthLabel(duration, t)} · {zoneLabel}</p>
             </div>
             <form onSubmit={submit} className="mt-5 space-y-4">
               <Field label={t('Your name')}>
@@ -224,6 +259,21 @@ export function BookingClient({ slug, lang, host, title, intro, duration, initia
         ) : (
           <section className="grid gap-6 px-4 py-6 sm:px-6 md:grid-cols-[1fr_240px]">
             <div>
+              {durations.length > 1 && (
+                <div className="mb-5">
+                  <p className="mb-2 text-sm font-bold">{t('How long do you need?')}</p>
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('How long do you need?')}>
+                    {durations.map(d => (
+                      <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => pickLength(d)}
+                        className={`h-10 rounded-full px-4 text-sm font-bold transition-colors ${duration === d
+                          ? 'bg-violet-600 text-white'
+                          : 'border border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-200 dark:hover:bg-violet-950/50'}`}>
+                        {lengthLabel(d, t)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
               <Calendar
                 month={shown} lang={lang} locale={locale} today={today} byDay={byDay} selected={day}

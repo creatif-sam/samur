@@ -47,5 +47,22 @@ export function translate(lang: Language, text: string, vars?: Vars) {
   return interpolate(out, vars, lang)
 }
 
+// The visitor's language from their browser's Accept-Language header: the first of
+// French or English in their order of preference ("de-DE, fr;q=0.8, en;q=0.5" is French)
+export function languageFromHeader(accept: string | null | undefined): Language {
+  const ranked = (accept ?? '').split(',')
+    .map((part, i) => {
+      const [tag, ...params] = part.trim().toLowerCase().split(';')
+      const q = params.map(p => p.trim()).find(p => p.startsWith('q='))
+      return { lang: tag.split('-')[0], q: q ? Number(q.slice(2)) || 0 : 1, i }
+    })
+    .filter(x => x.q > 0 && (x.lang === 'fr' || x.lang === 'en'))
+    .sort((a, b) => b.q - a.q || a.i - b.i)
+  return ranked[0]?.lang === 'fr' ? 'fr' : 'en'
+}
+
+// The cookie that keeps the language a visitor picked on a public page
+export const VISITOR_LANGUAGE_COOKIE = 'mastery_visitor_lang'
+
 // For code outside components
 export const trNow = (text: string, vars?: Vars) => translate(current, text, vars)
