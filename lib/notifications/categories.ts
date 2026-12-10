@@ -5,6 +5,7 @@
 export type NotificationCategoryKey =
   | 'task_reminders'
   | 'planner_reminders'
+  | 'bookings'
   | 'goal_deadlines'
   | 'goal_progress'
   | 'messages'
@@ -25,6 +26,7 @@ export interface NotificationCategory {
 export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   { key: 'task_reminders', group: 'Planning', label: 'Task reminders', description: 'Before each planner event, as set on the event', types: ['task_reminder'] },
   { key: 'planner_reminders', group: 'Planning', label: 'Daily planner & streaks', description: 'Morning plan, evening reflection and streak reminders', types: ['planner_reminder', 'habit_nudge', 'week_plan'] },
+  { key: 'bookings', group: 'Planning', label: 'New bookings', description: 'When someone books or cancels a time on your booking page', types: ['booking'] },
   { key: 'goal_deadlines', group: 'Planning', label: 'Goal deadlines', description: 'A week, 3 days and a day before goals and visions are due', types: ['goal_deadline'] },
   { key: 'goal_progress', group: 'Partner', label: 'Goal updates', description: 'New and completed goals, yours and shared ones, and cheers from your partner', types: ['goal_progress', 'goal_created', 'cheer'] },
   { key: 'messages', group: 'Partner', label: 'Partner invites & messages', description: 'Partner requests and direct messages', types: ['message', 'partner_invite'] },
@@ -73,6 +75,7 @@ export function notificationUrl(n: { type?: string | null; data?: { url?: string
   switch (n.type) {
     case 'task_reminder':
     case 'planner_reminder':
+    case 'booking':
       return '/protected/planner'
     case 'habit_nudge':
       return '/protected'
@@ -108,7 +111,8 @@ export function notificationIcon(type: string | null | undefined) {
     case 'post': return '📝'
     case 'mention': return '📣'
     case 'task_reminder': return '⏰'
-    case 'planner_reminder': return '📅'
+    case 'planner_reminder':
+    case 'booking': return '📅'
     case 'habit_nudge': return '🔥'
     case 'goal_deadline': return '🎯'
     case 'goal_progress':

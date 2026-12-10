@@ -18,12 +18,13 @@ export const config = {
      * Match all request paths except:
      * - api: EXCLUDED to allow push notifications to work directly
      * - card: public business cards
+     * - book/: public booking pages
      * - manifest.json: PWA manifest
      * - sw.js: Service Worker
      * - _next/static & _next/image: Next.js internals
      * - favicon.ico & images: static assets
      * - privacy & terms: public pages
      */
-    "/((?!api|card|privacy|terms|manifest\\.json|sw\\.js|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api|card|book/|privacy|terms|manifest\\.json|sw\\.js|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

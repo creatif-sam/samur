@@ -5,8 +5,9 @@ import { createClient } from '@/lib/supabase/client'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { appLocale } from '@/lib/i18n'
 import { toast } from 'sonner'
-import { AlertTriangle, Download, Check, ChevronLeft, ChevronRight, Mountain, RefreshCw, Share2 } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Download, Check, ChevronLeft, ChevronRight, Mountain, RefreshCw, Share2 } from 'lucide-react'
 import ShareAvailability from './ShareAvailability'
+import BookingSettings from './BookingSettings'
 import { HelpTip } from '@/components/ui/help-tip'
 import WeekBalance from './WeekBalance'
 import { addDays, parseDateKey, toLocalDateKey } from '@/lib/dates'
@@ -58,6 +59,7 @@ export default function WeekPlanner({
   const [who, setWho] = useState<'me' | 'partner'>('me')
   const [cheered, setCheered] = useState<Set<string>>(() => new Set())
   const [sharing, setSharing] = useState(false)
+  const [booking, setBooking] = useState(false)
   const todayKey = toLocalDateKey(new Date())
   const partnerId = partner?.id ?? null
 
@@ -343,6 +345,12 @@ export default function WeekPlanner({
                   <button onClick={() => setSharing(true)} className="flex items-center gap-1.5 text-xs font-bold text-violet-600 dark:text-violet-400">
                     <Share2 className="h-3.5 w-3.5" /> {tr('Share my availability')}
                   </button>
+                  {/* A public page where people book your free time */}
+                  {userId && (
+                    <button onClick={() => setBooking(true)} className="flex items-center gap-1.5 text-xs font-bold text-violet-600 dark:text-violet-400">
+                      <CalendarClock className="h-3.5 w-3.5" /> {tr('Booking page')}
+                    </button>
+                  )}
                   {allTasks.length > 0 && (
                     <button onClick={exportWeek} className="flex items-center gap-1.5 text-xs font-bold text-violet-600 dark:text-violet-400">
                       <Download className="h-3.5 w-3.5" /> {tr('Export this week to your calendar')}
@@ -434,6 +442,9 @@ export default function WeekPlanner({
 
       {sharing && (
         <ShareAvailability days={shown} weekLabel={weekLabel(start)} onClose={() => setSharing(false)} />
+      )}
+      {booking && userId && (
+        <BookingSettings userId={userId} myName={myName} onClose={() => setBooking(false)} />
       )}
 
       {/* The event under the finger while it is being moved */}

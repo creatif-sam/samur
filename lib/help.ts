@@ -123,6 +123,10 @@ export const HELP = {
     title: 'Your week',
     text: 'Planned time per role, how your big rocks are going, and each day’s events, with clashes flagged. Tap a day to open it, or hold an event and drag it onto another day. Share my availability sends your free time.',
   },
+  'planner.booking': {
+    title: 'Booking page',
+    text: 'People open your link and book a free time from your planner, within the hours and days you choose. Each booking lands in your planner, and you get a notification and an email. Cancel one here and they get an email.',
+  },
   'planner.quickadd': {
     title: 'Quick add',
     text: 'Type an event in one line, like Gym tomorrow 7am 1h or Réunion demain 9h à 10h. With no time, it goes in your next free slot.',
