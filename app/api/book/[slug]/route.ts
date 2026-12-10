@@ -4,6 +4,7 @@ import { notify } from '@/lib/push-notifications'
 import { translate } from '@/lib/i18n'
 import { requestOrigin } from '@/lib/cardServer'
 import { cleanGuest, validZone } from '@/lib/booking/slots'
+import { cleanGuestPhone } from '@/lib/booking/location'
 import { createBooking, hostContact, loadBookingPage, loadSlots } from '@/lib/booking/server'
 import { guestConfirmation, hostNotice, sendBookingEmail, whenText } from '@/lib/booking/email'
 
@@ -37,6 +38,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const page = await loadBookingPage(service, slug)
   if (!page) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
+  // A phone call needs the number to call
+  const phone = page.location_type === 'phone' ? cleanGuestPhone(body.phone) : ''
+  if (page.location_type === 'phone' && !phone) return NextResponse.json({ error: 'phone' }, { status: 400 })
+
   const { count } = await service.from('bookings').select('id', { count: 'exact', head: true })
     .eq('host_id', page.user_id).eq('guest_email', guest.email).eq('status', 'confirmed')
     .gte('start_at', new Date().toISOString())
@@ -44,7 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
   // The length they picked; an older page without a choice uses its one length
   const duration = Number(body.duration) || page.duration_minutes
-  const result = await createBooking(service, page, body.start, duration, { ...guest, timezone, language })
+  const result = await createBooking(service, page, body.start, duration, { ...guest, phone, timezone, language })
   if (!result.ok) {
     return NextResponse.json({ error: result.reason }, { status: result.reason === 'taken' ? 409 : 500 })
   }
@@ -71,6 +76,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   ])
 
   return NextResponse.json({
-    booking: { id: booking.id, start_at: booking.start_at, end_at: booking.end_at, manage_url: manageUrl, emailed: Boolean(emailed) },
+    booking: { id: booking.id, start_at: booking.start_at, end_at: booking.end_at, manage_url: manageUrl, emailed: Boolean(emailed),
+      location: { type: booking.location_type, value: booking.location_value } },
   })
 }

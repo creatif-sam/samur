@@ -7,6 +7,7 @@ import { addDays } from '@/lib/dates'
 import { expandDays, formatMinutes, parseMinutes, type PlannerDayRow, type PlannerTask } from '@/lib/planner/tasks'
 import { fetchRecurringRows } from '@/lib/planner/queries'
 import { addTaskToDay } from '@/lib/planner/addTask'
+import { cleanPlace, type LocationType } from '@/lib/booking/location'
 import {
   DEFAULT_BOOKING, bookingWindow, freeSlots, isSlug, offeredDurations, utcToZoned,
   type BookingSettings, type BusyDay,
@@ -28,7 +29,10 @@ export interface BookingRow {
   end_minutes: number
   guest_name: string
   guest_email: string
+  guest_phone: string
   note: string
+  location_type: LocationType
+  location_value: string
   guest_timezone: string
   guest_language: 'en' | 'fr'
   status: 'confirmed' | 'cancelled'
@@ -54,10 +58,15 @@ export async function loadBookingPage(service: SupabaseClient, slug: string): Pr
     durations,
     duration_minutes: durations.includes(data.duration_minutes) ? data.duration_minutes : durations[0],
     weekdays: Array.isArray(data.weekdays) ? data.weekdays : DEFAULT_BOOKING.weekdays,
+    // A setting that doesn't hold up (say a video choice with no link) means "agreed later"
+    ...toPlaceFields(cleanPlace(data.location_type, data.location_value)),
     host_name: (profile?.name as string | null) || 'Mastery',
     avatar_url: (profile?.avatar_url as string | null) ?? null,
   } as BookingPage
 }
+
+const toPlaceFields = (place: ReturnType<typeof cleanPlace>) =>
+  ({ location_type: place?.type ?? 'none', location_value: place?.value ?? '' })
 
 // The host's events and confirmed bookings on every day people can book
 async function busyDays(service: SupabaseClient, page: BookingPage, now: Date): Promise<BusyDay[]> {
@@ -111,7 +120,7 @@ export async function createBooking(
   page: BookingPage,
   startIso: string,
   duration: number,
-  guest: { name: string; email: string; note: string; timezone: string; language: 'en' | 'fr' },
+  guest: { name: string; email: string; phone: string; note: string; timezone: string; language: 'en' | 'fr' },
 ): Promise<CreateResult> {
   if (!page.durations.includes(duration)) return { ok: false, reason: 'failed' }
   const slots = (await loadSlots(service, page))[duration] ?? []
@@ -130,6 +139,9 @@ export async function createBooking(
     end_minutes: local.minutes + duration,
     guest_name: guest.name,
     guest_email: guest.email,
+    guest_phone: guest.phone,
+    location_type: page.location_type,
+    location_value: page.location_value,
     note: guest.note,
     guest_timezone: guest.timezone,
     guest_language: guest.language,
@@ -144,7 +156,7 @@ export async function createBooking(
   const endMinutes = (local.minutes + duration) % 1440
   const task: PlannerTask = {
     id: taskId,
-    text: `📅 ${guest.name}${page.title ? ` · ${page.title}` : ''}`,
+    text: `📅 ${guest.name}${page.title ? ` · ${page.title}` : ''}${page.location_type === 'phone' && guest.phone ? ` · 📞 ${guest.phone}` : ''}`,
     start: formatMinutes(local.minutes),
     end: formatMinutes(endMinutes),
     completed: false,

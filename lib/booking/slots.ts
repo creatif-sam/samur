@@ -6,6 +6,7 @@
 
 import { addDays, parseDateKey } from '@/lib/dates'
 import { taskSpan, type PlannerTask } from '@/lib/planner/tasks'
+import type { LocationType } from '@/lib/booking/location'
 
 export interface BookingSettings {
   enabled: boolean
@@ -21,6 +22,8 @@ export interface BookingSettings {
   min_notice_hours: number  // nobody books a slot that starts sooner than this
   days_ahead: number        // how far ahead people can book
   timezone: string
+  location_type: LocationType // where the meeting happens
+  location_value: string      // the video link or the address
 }
 
 export const DEFAULT_BOOKING: Omit<BookingSettings, 'slug'> = {
@@ -36,6 +39,8 @@ export const DEFAULT_BOOKING: Omit<BookingSettings, 'slug'> = {
   min_notice_hours: 12,
   days_ahead: 30,
   timezone: 'UTC',
+  location_type: 'none',
+  location_value: '',
 }
 
 export const DURATIONS = [15, 30, 45, 60, 90, 120]

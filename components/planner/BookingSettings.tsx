@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, Check, Copy, ExternalLink, Loader2, Share2, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarClock, Check, Copy, ExternalLink, Loader2, Phone, Share2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { useTranslation } from '@/contexts/TranslationContext'
@@ -11,12 +11,13 @@ import {
   BUFFERS, DEFAULT_BOOKING, DURATIONS, HORIZONS, NOTICES, isSlug, offeredDurations, slugify, validZone,
   type BookingSettings as Settings,
 } from '@/lib/booking/slots'
+import { LOCATION_TYPES, cleanPlace, type LocationType } from '@/lib/booking/location'
 
-// The host's booking page: switch it on, choose the link, the length of a meeting,
-// the hours and days to offer, then share the link. Below, the bookings to come,
+// The host's booking page: switch it on, choose the link, the lengths of a meeting,
+// where you meet, the hours and days to offer, then share the link. Below, the bookings to come,
 // each with a way to cancel it (the guest gets an email).
 
-interface Upcoming { id: string; start_at: string; end_at: string; guest_name: string; guest_email: string; note: string }
+interface Upcoming { id: string; start_at: string; end_at: string; guest_name: string; guest_email: string; guest_phone?: string; note: string }
 
 // The settings out of a saved row (which also has user_id and dates)
 const KEYS = [...Object.keys(DEFAULT_BOOKING), 'slug'] as (keyof Settings)[]
@@ -42,6 +43,9 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
   const [upcoming, setUpcoming] = useState<Upcoming[]>([])
   const [cancelling, setCancelling] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [placeError, setPlaceError] = useState('')
+  // What was typed for each place, so switching between them loses nothing
+  const placeDrafts = useRef<Partial<Record<LocationType, string>>>({})
 
   useEffect(() => {
     let live = true
@@ -49,7 +53,7 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
       const [{ data, error }, list] = await Promise.all([
         supabase.from('booking_pages').select('*').eq('user_id', userId).maybeSingle(),
-        supabase.from('bookings').select('id, start_at, end_at, guest_name, guest_email, note')
+        supabase.from('bookings').select('*')
           .eq('host_id', userId).eq('status', 'confirmed').gte('end_at', new Date().toISOString())
           .order('start_at').limit(50),
       ])
@@ -78,6 +82,12 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
       : [...settings.durations, m].sort((a, b) => a - b)
     if (next.length) update({ durations: next, duration_minutes: next[0] })
   }
+  const pickPlace = (type: LocationType) => {
+    if (!settings) return
+    placeDrafts.current[settings.location_type] = settings.location_value
+    update({ location_type: type, location_value: placeDrafts.current[type] ?? '' })
+    setPlaceError('')
+  }
   const update = (patch: Partial<Settings>) => {
     setSettings(s => (s ? { ...s, ...patch } : s))
     if ('slug' in patch) setSlugError('')
@@ -89,6 +99,11 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
     if (!isSlug(slug)) { setSlugError(tr('Use 3 to 40 letters, numbers or dashes.')); return }
     if (!timesValid) return
     if (settings.weekdays.length === 0) { toast.error(tr('Pick at least one day.')); return }
+    const place = cleanPlace(settings.location_type, settings.location_value)
+    if (!place) {
+      setPlaceError(settings.location_type === 'video' ? tr('Paste the link to your video call, like https://meet.google.com/…') : tr('Add the address.'))
+      return
+    }
     setSaving(true)
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
     const next: Settings = {
@@ -96,6 +111,8 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
       slug,
       title: settings.title.trim().slice(0, 120),
       intro: settings.intro.trim().slice(0, 1000),
+      location_type: place.type,
+      location_value: place.value,
       timezone: zone && validZone(zone) ? zone : settings.timezone,
     }
     const { error } = await supabase.from('booking_pages')
@@ -226,6 +243,36 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
                 <p className="text-[11px] text-muted-foreground">{tr('Pick one or more. Each visitor chooses the one they need.')}</p>
               </div>
 
+              {/* Where you meet */}
+              <div className="space-y-1.5">
+                <p className={label}>{tr('Where we meet')}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {LOCATION_TYPES.map(type => (
+                    <button key={type} onClick={() => pickPlace(type)} aria-pressed={settings.location_type === type} className={chip(settings.location_type === type)}>
+                      {type === 'video' ? tr('Video call') : type === 'phone' ? tr('I call them') : type === 'in_person' ? tr('In person') : tr('Decide later')}
+                    </button>
+                  ))}
+                </div>
+                {settings.location_type === 'video' && (
+                  <input type="url" inputMode="url" value={settings.location_value} maxLength={500} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                    placeholder="https://meet.google.com/…" aria-label={tr('Video call link')}
+                    onChange={e => { update({ location_value: e.target.value }); setPlaceError('') }}
+                    className="w-full rounded-xl border bg-muted/30 px-3 py-2 text-[16px]" />
+                )}
+                {settings.location_type === 'in_person' && (
+                  <textarea value={settings.location_value} maxLength={500} rows={2} placeholder={tr('The address')} aria-label={tr('The address')}
+                    onChange={e => { update({ location_value: e.target.value }); setPlaceError('') }}
+                    className="w-full resize-none rounded-xl border bg-muted/30 px-3 py-2 text-[16px]" />
+                )}
+                {placeError && <p className="text-xs text-red-600">{placeError}</p>}
+                <p className="text-[11px] text-muted-foreground">
+                  {settings.location_type === 'video' ? tr('Your Meet, Zoom or Teams link. People get it once they book.')
+                    : settings.location_type === 'phone' ? tr('People give their phone number when they book, and you call them.')
+                      : settings.location_type === 'in_person' ? tr('Shown on your public page.')
+                        : tr('People see that you will tell them where to meet.')}
+                </p>
+              </div>
+
               <div className="space-y-1.5">
                 <p className={label}>{tr('Hours to offer')}</p>
                 <div className="flex items-center gap-2">
@@ -320,6 +367,11 @@ export default function BookingSettings({ userId, myName, onClose }: { userId: s
                           <p className="truncate text-sm font-bold">{b.guest_name}</p>
                           <p className="text-xs text-muted-foreground">{when(b)}</p>
                           <a href={`mailto:${b.guest_email}`} className="block truncate text-xs text-violet-600 dark:text-violet-300">{b.guest_email}</a>
+                          {b.guest_phone && (
+                            <a href={`tel:${b.guest_phone}`} className="flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-300">
+                              <Phone className="h-3 w-3" />{b.guest_phone}
+                            </a>
+                          )}
                           {b.note && <p className="mt-1 whitespace-pre-line text-xs">{b.note}</p>}
                         </div>
                         <button onClick={() => cancel(b)} disabled={cancelling === b.id}

@@ -7,6 +7,7 @@ import { translate, type Language } from '@/lib/i18n'
 import { FROM_EMAIL } from '@/lib/weekly-summary/send'
 import type { BookingPage, BookingRow } from '@/lib/booking/server'
 import { bookingIcs } from '@/lib/booking/ics'
+import { calendarLocation, videoProvider } from '@/lib/booking/location'
 
 const locale = (lang: Language) => (lang === 'fr' ? 'fr-FR' : 'en-GB')
 
@@ -34,6 +35,31 @@ ${button ? `<p style="margin:24px 0 0"><a href="${esc(button.href)}" style="disp
 
 const p = (html: string) => `<p style="margin:0 0 12px">${html}</p>`
 const strong = (label: string, value: string) => p(`<b>${esc(label)}</b><br>${esc(value)}`)
+const link = (href: string, text: string) => `<a href="${esc(href)}" style="color:#6D28D9;font-weight:bold">${esc(text)}</a>`
+
+// The "Where" line of an email, for the guest or for the host; '' when it was left for later
+function whereRow(t: (s: string, v?: Record<string, string>) => string, b: BookingRow, to: 'guest' | 'host', hostName: string) {
+  const label = `<b>${esc(t('Where'))}</b><br>`
+  switch (b.location_type) {
+    case 'video':
+      return p(`${label}${esc(t(videoProvider(b.location_value)))}: ${link(b.location_value, b.location_value.replace(/^https?:\/\//, ''))}`)
+    case 'phone':
+      return b.guest_phone
+        ? p(label + esc(to === 'guest'
+          ? t('{name} will call you on {phone}', { name: hostName, phone: b.guest_phone })
+          : t('Call them on {phone}', { phone: b.guest_phone })))
+        : ''
+    case 'in_person':
+      return p(label + esc(b.location_value).replace(/\n/g, '<br>'))
+    default:
+      return to === 'guest' ? p(label + esc(t('{name} will tell you where to meet.', { name: hostName }))) : ''
+  }
+}
+
+// The event's description: their note, then the video link so it's one tap away
+const icsDescription = (b: BookingRow) =>
+  [b.note, b.location_type === 'video' ? b.location_value : ''].filter(Boolean).join('\n\n')
+const place = (b: BookingRow) => calendarLocation({ type: b.location_type, value: b.location_value }, b.guest_phone)
 
 export function guestConfirmation(lang: Language, page: BookingPage, b: BookingRow, guestZone: string, manageUrl: string) {
   const t = (s: string, v?: Record<string, string>) => translate(lang, s, v)
@@ -44,10 +70,11 @@ export function guestConfirmation(lang: Language, page: BookingPage, b: BookingR
       p(esc(t('Hi {name}, your time with {host} is confirmed.', { name: b.guest_name, host: page.host_name }))),
       strong(t('What'), what),
       strong(t('When'), whenText(b, guestZone, lang)),
+      whereRow(t, b, 'guest', page.host_name),
       b.note ? strong(t('Your note'), b.note) : '',
       p(esc(t('The calendar file attached adds it to your calendar.'))),
     ], { href: manageUrl, label: t('Cancel this booking') }),
-    ics: bookingIcs(b, what, b.note),
+    ics: bookingIcs(b, what, icsDescription(b), false, place(b)),
   }
 }
 
@@ -57,11 +84,12 @@ export function hostNotice(lang: Language, page: BookingPage, b: BookingRow, pla
     subject: t('New booking: {name}', { name: b.guest_name }),
     html: layout(t('{name} booked a time with you', { name: b.guest_name }), [
       strong(t('When'), whenText(b, page.timezone, lang)),
+      whereRow(t, b, 'host', page.host_name),
       strong(t('Email'), b.guest_email),
       b.note ? strong(t('Their note'), b.note) : '',
       p(esc(t('It’s in your planner. You can cancel it from the booking page settings.'))),
     ], { href: plannerUrl, label: t('Open my planner') }),
-    ics: bookingIcs(b, `${b.guest_name}${page.title ? ` · ${page.title}` : ''}`, b.note),
+    ics: bookingIcs(b, `${b.guest_name}${page.title ? ` · ${page.title}` : ''}`, icsDescription(b), false, place(b)),
   }
 }
 

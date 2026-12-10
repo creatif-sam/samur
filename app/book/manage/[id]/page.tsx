@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
-import { CalendarCheck, CalendarX2, Clock } from 'lucide-react'
+import { CalendarCheck, CalendarX2, Clock, MapPin, Phone, Video } from 'lucide-react'
 import { translate } from '@/lib/i18n'
 import { createServiceClient } from '@/lib/supabase/service'
 import { whenText } from '@/lib/booking/email'
 import type { BookingRow } from '@/lib/booking/server'
+import { videoProvider } from '@/lib/booking/location'
 import { CancelBooking } from '@/components/booking/CancelBooking'
 
 // A guest's own booking, from the link in their confirmation email. The secret
@@ -62,6 +63,27 @@ export default async function ManageBookingPage({ params, searchParams }: Props)
         <Clock className="mx-auto mb-1 h-4 w-4 text-violet-600" />
         <span className={cancelled ? 'line-through opacity-70' : ''}>{whenText(booking, booking.guest_timezone, lang)}</span>
       </div>
+      {!cancelled && booking.location_type === 'video' && (
+        <div className="mt-3 text-sm">
+          <p className="flex items-center justify-center gap-1.5 font-semibold"><Video className="h-4 w-4 text-violet-600" />{t(videoProvider(booking.location_value))}</p>
+          {!past && (
+            <a href={booking.location_value} target="_blank" rel="noreferrer"
+              className="mt-2 inline-flex h-10 items-center justify-center rounded-xl bg-violet-600 px-4 font-bold text-white hover:bg-violet-700">
+              {t('Join the call')}
+            </a>
+          )}
+        </div>
+      )}
+      {!cancelled && booking.location_type === 'phone' && booking.guest_phone && (
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+          <Phone className="h-4 w-4 shrink-0 text-violet-600" />{t('{name} will call you on {phone}', { name: hostName, phone: booking.guest_phone })}
+        </p>
+      )}
+      {!cancelled && booking.location_type === 'in_person' && (
+        <p className="mt-3 flex items-start justify-center gap-1.5 text-sm text-muted-foreground">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" /><span className="whitespace-pre-line break-words">{booking.location_value}</span>
+        </p>
+      )}
       {!cancelled && !past && (
         <CancelBooking id={booking.id} token={token} lang={lang} bookAgain={bookAgain} />
       )}

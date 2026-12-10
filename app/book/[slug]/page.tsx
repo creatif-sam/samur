@@ -4,6 +4,7 @@ import { translate } from '@/lib/i18n'
 import { createServiceClient } from '@/lib/supabase/service'
 import { visitorLanguage } from '@/lib/cardServer'
 import { loadBookingPage, loadSlots } from '@/lib/booking/server'
+import { videoProvider } from '@/lib/booking/location'
 import { BookingClient } from '@/components/booking/BookingClient'
 
 // The public booking page at /book/<link>: anyone with the link picks one of the
@@ -59,6 +60,11 @@ export default async function BookPage({ params }: Props) {
       durations={page.durations}
       duration={page.duration_minutes}
       initialSlots={slots}
+      place={{
+        type: page.location_type,
+        label: page.location_type === 'video' ? videoProvider(page.location_value)
+          : page.location_type === 'in_person' ? page.location_value : '',
+      }}
     />
   )
 }

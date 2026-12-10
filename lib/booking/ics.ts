@@ -6,8 +6,9 @@ import type { BookingRow } from '@/lib/booking/server'
 const icsEsc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
 const icsTime = (iso: string) => iso.replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 
-// One event as a calendar file; a cancelled one tells the calendar to remove it
-export function bookingIcs(b: Pick<BookingRow, 'id' | 'start_at' | 'end_at'>, summary: string, description: string, cancelled = false) {
+// One event as a calendar file; a cancelled one tells the calendar to remove it.
+// location is the video link, the address or the number to call.
+export function bookingIcs(b: Pick<BookingRow, 'id' | 'start_at' | 'end_at'>, summary: string, description: string, cancelled = false, location = '') {
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mastery//Booking//EN',
     `METHOD:${cancelled ? 'CANCEL' : 'PUBLISH'}`,
@@ -18,6 +19,8 @@ export function bookingIcs(b: Pick<BookingRow, 'id' | 'start_at' | 'end_at'>, su
     `DTEND:${icsTime(new Date(b.end_at).toISOString())}`,
     `SUMMARY:${icsEsc(summary)}`,
     description && `DESCRIPTION:${icsEsc(description)}`,
+    location && `LOCATION:${icsEsc(location)}`,
+    /^https?:\/\//.test(location) && `URL:${location}`,
     `STATUS:${cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
     'END:VEVENT', 'END:VCALENDAR',
   ].filter(Boolean).join('\r\n') + '\r\n'

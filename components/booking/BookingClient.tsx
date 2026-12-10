@@ -1,10 +1,11 @@
 'use client'
 
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowLeft, CalendarCheck, CalendarPlus, ChevronLeft, ChevronRight, Clock, Globe, Loader2 } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, CalendarPlus, ChevronLeft, ChevronRight, Clock, Globe, Loader2, MapPin, Phone, Video } from 'lucide-react'
 import { localeFor, translate, VISITOR_LANGUAGE_COOKIE, type Language, type Vars } from '@/lib/i18n'
 import { slotsByDay, utcToZoned } from '@/lib/booking/slots'
 import { bookingIcs } from '@/lib/booking/ics'
+import { calendarLocation, videoProvider, type LocationType, type MeetingPlace } from '@/lib/booking/location'
 
 // The visitor's side of a booking page: how long they need, a month calendar of
 // the days with free times, the times on the chosen day, then a short form.
@@ -20,9 +21,12 @@ interface Props {
   durations: number[]                       // the lengths they can pick, shortest first
   duration: number                          // the one picked to start with
   initialSlots: Record<number, string[]>    // free start times for each length
+  // Where they meet, as the page shows it: the video service, or the address.
+  // A video link itself is only given once they have booked.
+  place: { type: LocationType; label: string }
 }
 
-interface Booked { id: string; start_at: string; end_at: string; manage_url: string; emailed: boolean }
+interface Booked { id: string; start_at: string; end_at: string; manage_url: string; emailed: boolean; location?: MeetingPlace }
 
 type Step = 'pick' | 'form' | 'done'
 
@@ -47,7 +51,7 @@ export function lengthLabel(minutes: number, t: (text: string, vars?: Vars) => s
   return m ? t('{h} h {m} min', { h, m }) : t('{h} h', { h })
 }
 
-export function BookingClient({ slug, lang: initialLang, host, title, intro, durations, duration: initialDuration, initialSlots }: Props) {
+export function BookingClient({ slug, lang: initialLang, host, title, intro, durations, duration: initialDuration, initialSlots, place }: Props) {
   const [lang, setLang] = useState(initialLang)
   const t = (text: string, vars?: Vars) => translate(lang, text, vars)
   const locale = localeFor(lang)
@@ -60,7 +64,7 @@ export function BookingClient({ slug, lang: initialLang, host, title, intro, dur
   const [day, setDay] = useState<string | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [step, setStep] = useState<Step>('pick')
-  const [form, setForm] = useState({ name: '', email: '', note: '', website: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', note: '', website: '' })
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [booked, setBooked] = useState<Booked | null>(null)
@@ -136,7 +140,10 @@ export function BookingClient({ slug, lang: initialLang, host, title, intro, dur
       } else if (res.status === 429) {
         setError(t('You already have 3 upcoming bookings with {name}. Cancel one to book another.', { name: host.name }))
       } else if (res.status === 400) {
-        setError(t('Check your name and email address.'))
+        const reason = ((await res.json().catch(() => ({}))) as { error?: string }).error
+        setError(reason === 'phone'
+          ? t('Check your phone number, with the country code (like +233…).')
+          : t('Check your name and email address.'))
       } else if (res.status === 404) {
         setError(t('This booking page is not available'))
       } else {
@@ -151,7 +158,9 @@ export function BookingClient({ slug, lang: initialLang, host, title, intro, dur
 
   function downloadIcs() {
     if (!booked) return
-    const file = bookingIcs(booked, what, form.note)
+    const where = booked.location ?? { type: 'none', value: '' }
+    const description = [form.note, where.type === 'video' ? where.value : ''].filter(Boolean).join('\n\n')
+    const file = bookingIcs(booked, what, description, false, calendarLocation(where, form.phone))
     const url = URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
@@ -194,6 +203,12 @@ export function BookingClient({ slug, lang: initialLang, host, title, intro, dur
           </div>
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1"><Clock className="h-3.5 w-3.5" />{durations.length > 1 && step === 'pick' ? durations.map(d => lengthLabel(d, t)).join(' · ') : lengthLabel(duration, t)}</span>
+            {place.type !== 'none' && (
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white/15 px-3 py-1">
+                <PlaceIcon type={place.type} className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{place.type === 'phone' ? t('Phone call') : place.type === 'video' ? t(place.label) : place.label}</span>
+              </span>
+            )}
             {zone && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1"><Globe className="h-3.5 w-3.5" />{zoneLabel}</span>}
           </div>
           {intro && step === 'pick' && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-white/90">{intro}</p>}
@@ -207,6 +222,7 @@ export function BookingClient({ slug, lang: initialLang, host, title, intro, dur
             <h2 className="mt-3 text-xl font-bold">{t('You are booked')}</h2>
             <p className="mt-2 text-sm font-semibold">{whenLine(booked.start_at, booked.end_at)}</p>
             <p className="mt-1 text-xs text-muted-foreground">{t('Times in {zone}', { zone: zoneLabel })}</p>
+            <WhereBox place={booked.location ?? { type: place.type, value: place.type === 'in_person' ? place.label : '' }} phone={form.phone} host={host.name} t={t} />
             <p className="mx-auto mt-4 max-w-sm text-sm text-muted-foreground">
               {booked.emailed
                 ? t('We sent the details to {email}, with a link to cancel if your plans change.', { email: form.email })
@@ -232,6 +248,14 @@ export function BookingClient({ slug, lang: initialLang, host, title, intro, dur
             <div className="mt-4 rounded-2xl bg-violet-50 px-4 py-3 dark:bg-violet-950/40">
               <p className="text-sm font-bold">{whenLine(chosen)}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">{lengthLabel(duration, t)} · {zoneLabel}</p>
+              {place.type !== 'none' && (
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-200">
+                  <PlaceIcon type={place.type} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span className="whitespace-pre-line break-words">
+                    {place.type === 'phone' ? t('{name} will call you', { name: host.name }) : place.type === 'video' ? t(place.label) : place.label}
+                  </span>
+                </p>
+              )}
             </div>
             <form onSubmit={submit} className="mt-5 space-y-4">
               <Field label={t('Your name')}>
@@ -242,6 +266,12 @@ export function BookingClient({ slug, lang: initialLang, host, title, intro, dur
                 <input required type="email" maxLength={254} autoComplete="email" value={form.email}
                   onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className={inputClass} />
               </Field>
+              {place.type === 'phone' && (
+                <Field label={t('Your phone number')} hint={t('{name} will call you on this number. Add your country code.', { name: host.name })}>
+                  <input required type="tel" inputMode="tel" maxLength={40} autoComplete="tel" placeholder="+233 …" value={form.phone}
+                    onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} className={inputClass} />
+                </Field>
+              )}
               <Field label={t('Anything to share before we meet? (optional)')}>
                 <textarea rows={3} maxLength={1000} value={form.note}
                   onChange={e => setForm(f => ({ ...f, note: e.target.value }))} className={`${inputClass} h-auto py-2.5 resize-none`} />
@@ -313,12 +343,41 @@ export function BookingClient({ slug, lang: initialLang, host, title, intro, dur
 
 const inputClass = 'block h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">{label}</span>
       {children}
+      {hint && <span className="mt-1 block text-[11px] text-muted-foreground">{hint}</span>}
     </label>
+  )
+}
+
+function PlaceIcon({ type, className }: { type: LocationType; className?: string }) {
+  if (type === 'video') return <Video className={className} />
+  if (type === 'phone') return <Phone className={className} />
+  return <MapPin className={className} />
+}
+
+// Where they meet, once booked: the link to join, who calls whom, or the address
+function WhereBox({ place, phone, host, t }: { place: MeetingPlace; phone: string; host: string; t: (text: string, vars?: Vars) => string }) {
+  return (
+    <div className="mx-auto mt-5 max-w-sm rounded-2xl bg-violet-50 px-4 py-3 text-sm dark:bg-violet-950/40">
+      <p className="flex items-center justify-center gap-1.5 font-bold">
+        {place.type !== 'none' && <PlaceIcon type={place.type} className="h-4 w-4 text-violet-600 dark:text-violet-300" />}
+        {place.type === 'video' ? t(videoProvider(place.value)) : place.type === 'phone' ? t('Phone call') : place.type === 'in_person' ? t('In person') : t('Where')}
+      </p>
+      {place.type === 'video' && (
+        <a href={place.value} target="_blank" rel="noreferrer"
+          className="mt-2 inline-flex h-10 items-center justify-center rounded-xl bg-violet-600 px-4 text-sm font-bold text-white hover:bg-violet-700">
+          {t('Join the call')}
+        </a>
+      )}
+      {place.type === 'video' && <p className="mt-1.5 break-all text-xs text-muted-foreground">{place.value.replace(/^https?:\/\//, '')}</p>}
+      {place.type === 'phone' && <p className="mt-1 text-muted-foreground">{t('{name} will call you on {phone}', { name: host, phone })}</p>}
+      {place.type === 'in_person' && <p className="mt-1 whitespace-pre-line break-words text-muted-foreground">{place.value}</p>}
+      {place.type === 'none' && <p className="mt-1 text-muted-foreground">{t('{name} will tell you where to meet.', { name: host })}</p>}
+    </div>
   )
 }
 
