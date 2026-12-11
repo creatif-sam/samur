@@ -355,7 +355,8 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 rounded-2xl">
+            {/* z-[70]: the menu is rendered at the end of the page, so it must sit above this full-screen editor (z-[60]) */}
+            <DropdownMenuContent align="end" className="z-[70] w-56 rounded-2xl">
               <DropdownMenuItem onClick={togglePin} className="gap-2">
                 {pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />} {pinned ? tr('Unpin') : tr('Pin to top')}
               </DropdownMenuItem>
