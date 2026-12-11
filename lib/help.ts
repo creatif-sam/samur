@@ -161,7 +161,7 @@ export const HELP = {
   // ── Reading ──
   'reading.page': {
     title: 'Library',
-    text: 'Read tracks your books and pages. Quiz is for true or false self-tests. Create logs focused work sessions.',
+    text: 'Read tracks your books and pages. Feed shows the books and notes you share with your partner. Create logs focused work sessions.',
   },
   'reading.library': {
     title: 'Your library',

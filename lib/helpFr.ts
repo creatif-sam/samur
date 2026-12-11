@@ -49,7 +49,7 @@ export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   'notes.editor': { title: 'Écrire une note', text: 'Ta note s’enregistre toute seule. Le menu ⋯ peut l’épingler, la partager avec ton partenaire, la déplacer, transformer une liste en tâches d’agenda, ou l’exporter.' },
 
   // ── Lecture ──
-  'reading.page': { title: 'Bibliothèque', text: 'Lire suit tes livres et tes pages. Quiz sert à te tester en vrai ou faux. Créer enregistre des sessions de travail concentré.' },
+  'reading.page': { title: 'Bibliothèque', text: 'Lire suit tes livres et tes pages. Le fil montre les livres et les notes que tu partages avec ton partenaire. Créer enregistre des sessions de travail concentré.' },
   'reading.library': { title: 'Ta bibliothèque', text: 'Ajoute les livres que tu lis et note tes pages avec une courte note sur ta lecture ; les pages ne comptent qu’avec une note. Touche un statut pour filtrer, et le calendrier montre tes jours de lecture.' },
   'reading.quiz': { title: 'Quiz', text: 'Crée un quiz de questions vrai ou faux, passe-le pour te tester, et retrouve tes essais dans Historique.' },
   'reading.create': { title: 'Sessions de travail', text: 'Touche Démarrer en commençant et Arrêter en finissant, ou ajoute une session passée. Dis sur quoi tu as travaillé et ce que cela a produit. Cette carte montre ta semaine, et tes sessions sont listées dessous.' },
