@@ -28,7 +28,7 @@ const PrivacyPolicy = () => {
             Welcome to <strong>Mastery</strong> ("we," "us," "our"), developed by <strong>Samuel Gyasi and Urbright</strong>.
             Mastery is a personal growth app covering planning, goals, journaling, meditation, prayer,
             Bible reading, and budgeting, available as a web app (mastery.samuelgyasi.com), an installable
-            PWA, and an Android app on Google Play. This Privacy Policy explains what information we collect,
+            PWA, and a mobile app for Android (Google Play) and iPhone (App Store). This Privacy Policy explains what information we collect,
             how we use it, who we share it with, and the choices you have — including the deletion tools
             available in the app.
           </p>
@@ -107,8 +107,8 @@ const PrivacyPolicy = () => {
           </div>
           <p>
             If you enable notifications, we store a push subscription token (web push endpoint/keys, or an
-            Expo push token for the Android/mobile app) tied to your account so we can deliver reminders.
-            Web notifications are sent via the Web Push standard; the Android app uses Expo's push
+            Expo push token for the mobile app) tied to your account so we can deliver reminders.
+            Web notifications are sent via the Web Push standard; the mobile app uses Expo's push
             notification service to deliver messages to your device. You can disable any notification type
             at any time in the app's notification settings, which stops future messages of that type.
           </p>
@@ -158,7 +158,7 @@ const PrivacyPolicy = () => {
           <ul className="list-disc ml-6 space-y-2">
             <li><strong>Supabase</strong> — our database, authentication, and file storage provider. Your account and content data are stored on Supabase's infrastructure under their security practices.</li>
             <li><strong>Vercel</strong> — hosts and serves the Mastery web app and API.</li>
-            <li><strong>Expo Push Service</strong> (with Google Firebase Cloud Messaging on Android) — delivers push notifications to the mobile app; it receives only the push token and notification content, not your account credentials.</li>
+            <li><strong>Expo Push Service</strong> (with Google Firebase Cloud Messaging on Android and Apple Push Notification service on iPhone) — delivers push notifications to the mobile app; it receives only the push token and notification content, not your account credentials.</li>
             <li><strong>Resend</strong> — sends our emails (your weekly summary, and booking emails to you and to the people who book you); it receives the recipient's address and the email's content.</li>
             <li><strong>Bible text services</strong> (getBible and bible-api.com) — supply Bible chapters when you read; they receive which chapter is requested, not your account details.</li>
             <li><strong>Speech recognition (mobile app)</strong> — when you tap the microphone to dictate, your speech is turned into text by your phone's speech service (Google on Android, Apple on iOS) under their privacy terms.</li>
