@@ -1,9 +1,9 @@
 ﻿import React from 'react';
-import { FileText, UserCheck, Shield, AlertCircle, Scale, Gavel } from 'lucide-react';
+import { FileText, UserCheck, Shield, AlertCircle, Scale, Gavel, Wallet, Link2 } from 'lucide-react';
 import Link from 'next/link';
 
 const TermsAndConditions = () => {
-  const lastUpdated = "August 22, 2026";
+  const lastUpdated = "December 11, 2026";
 
   return (
     <div className="min-h-screen bg-white dark:bg-slate-950 text-gray-800 dark:text-gray-200 font-sans">
@@ -32,6 +32,11 @@ const TermsAndConditions = () => {
             Mastery is a personal productivity and spiritual growth application developed by 
             <strong> Samuel Gyasi and Urbright</strong>. These terms govern your use of the platform, 
             including all features, services, and content.
+          </p>
+          <p className="mt-4">
+            These terms apply wherever you use Mastery: on the web, or through the mobile app from Google Play
+            or the App Store. The store you download the app from may also have its own terms, which apply
+            alongside these.
           </p>
         </section>
 
@@ -74,6 +79,10 @@ const TermsAndConditions = () => {
               <span className="font-bold text-red-700 dark:text-red-400 block mb-1">❌ System Interference</span>
               Attempt to hack, disrupt, or damage our systems
             </div>
+            <div className="p-4 border border-red-200 dark:border-red-900 rounded-lg bg-red-50 dark:bg-red-950/20">
+              <span className="font-bold text-red-700 dark:text-red-400 block mb-1">❌ Misusing People's Details</span>
+              Use the contact or booking details of others for anything other than the reason they gave them to you
+            </div>
           </div>
         </section>
 
@@ -93,11 +102,11 @@ const TermsAndConditions = () => {
           </p>
         </section>
 
-        {/* Section 4b: Money Planner Disclaimer */}
+        {/* Section 5: Money Planner Disclaimer */}
         <section className="mb-12 bg-purple-50 dark:bg-slate-900 p-8 rounded-2xl border border-purple-100 dark:border-purple-900">
           <div className="flex items-center mb-4">
-            <AlertCircle className="text-purple-700 dark:text-purple-400 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">4b. Money Planner Disclaimer</h2>
+            <Wallet className="text-purple-700 dark:text-purple-400 mr-3" size={28} />
+            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">5. Money Planner Disclaimer</h2>
           </div>
           <p>
             The budgeting/money planner feature is a manual personal-tracking tool only. It does not connect
@@ -106,11 +115,28 @@ const TermsAndConditions = () => {
           </p>
         </section>
 
-        {/* Section 5: Service Availability */}
+        {/* Section 6: Pages You Publish & Bookings */}
+        <section className="mb-12">
+          <div className="flex items-center mb-4">
+            <Link2 className="text-purple-700 dark:text-purple-400 mr-3" size={28} />
+            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">6. Pages You Publish & Bookings</h2>
+          </div>
+          <p className="mb-4">
+            Your business card and booking page can be opened by anyone you give the link or QR code to.
+          </p>
+          <ul className="list-disc ml-6 space-y-2">
+            <li>You are responsible for what you put on them and for who you share them with. Only add details you are happy for anyone with the link to see.</li>
+            <li>A booking is an arrangement between you and the person who books. Mastery shows your free times and sends the confirmation emails, but is not a party to the meeting and is not responsible for meetings that are missed, late, or cancelled.</li>
+            <li>Use the details of people who book you only to arrange and hold that meeting.</li>
+            <li>You can turn off <em>Take bookings</em> or choose <em>Stop sharing</em> on your card at any time.</li>
+          </ul>
+        </section>
+
+        {/* Section 7: Service Availability */}
         <section className="mb-12 bg-amber-50 dark:bg-amber-950/20 p-8 rounded-2xl border border-amber-200 dark:border-amber-900">
           <div className="flex items-center mb-4">
             <AlertCircle className="text-amber-700 dark:text-amber-400 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-amber-900 dark:text-amber-300">5. Service Availability & Modifications</h2>
+            <h2 className="text-2xl font-semibold text-amber-900 dark:text-amber-300">7. Service Availability & Modifications</h2>
           </div>
           <ul className="space-y-3">
             <li className="flex items-start gap-2">
@@ -134,11 +160,11 @@ const TermsAndConditions = () => {
           </ul>
         </section>
 
-        {/* Section 6: Limitation of Liability */}
+        {/* Section 8: Limitation of Liability */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <Gavel className="text-purple-700 dark:text-purple-400 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">6. Limitation of Liability</h2>
+            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">8. Limitation of Liability</h2>
           </div>
           <p className="mb-4">
             To the fullest extent permitted by law, <strong>Mastery, Samuel Gyasi, and Urbright</strong> shall not be 
@@ -149,18 +175,19 @@ const TermsAndConditions = () => {
           </p>
         </section>
 
-        {/* Section 7: Termination */}
+        {/* Section 9: Termination */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <AlertCircle className="text-purple-700 dark:text-purple-400 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">7. Account Termination</h2>
+            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">9. Account Termination</h2>
           </div>
           <p className="mb-4">
-            You may terminate your account at any time through the app settings. Upon termination:
+            You may delete your account at any time with the <em>Delete Account</em> option in your profile. Upon termination:
           </p>
           <ul className="list-disc ml-6 space-y-2">
             <li>Your access to Mastery will be immediately revoked</li>
             <li>Your data will be deleted according to our Privacy Policy</li>
+            <li>Your business card and booking page will stop working</li>
             <li>Shared goals with partners will be unlinked but not deleted from their accounts</li>
           </ul>
           <p className="mt-4">
@@ -168,11 +195,11 @@ const TermsAndConditions = () => {
           </p>
         </section>
 
-        {/* Section 8: Governing Law */}
+        {/* Section 10: Governing Law */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <Scale className="text-purple-700 dark:text-purple-400 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">8. Governing Law</h2>
+            <h2 className="text-2xl font-semibold text-purple-900 dark:text-purple-300">10. Governing Law</h2>
           </div>
           <p>
             These Terms and Conditions are governed by and construed in accordance with the laws of 
