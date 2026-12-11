@@ -167,10 +167,6 @@ export const HELP = {
     title: 'Your library',
     text: 'Add the books you read and log pages with a short note on what you read; pages only count with a note. Tap a status to filter, and the calendar shows the days you read.',
   },
-  'reading.quiz': {
-    title: 'Quiz',
-    text: 'Make a quiz of true or false questions, take it to test yourself, and see your past attempts under History.',
-  },
   'reading.create': {
     title: 'Work sessions',
     text: 'Tap Start when you begin and Stop when you finish, or log a past session. Say what you worked on and what it produced. This card shows your week, and your sessions are listed below.',

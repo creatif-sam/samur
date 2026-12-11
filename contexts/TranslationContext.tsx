@@ -134,7 +134,6 @@ export const translations = {
     // ReadApp
     readApp: {
       read: 'Read',
-      quiz: 'Quiz',
       create: 'Create',
       bookInfo: 'Book Information',
       bookTitle: 'Book or article title',
@@ -391,7 +390,6 @@ export const translations = {
     // ReadApp
     readApp: {
       read: 'Lire',
-      quiz: 'Quiz',
       create: 'Créer',
       bookInfo: 'Informations sur le livre',
       bookTitle: 'Titre du livre ou de l\'article',
