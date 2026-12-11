@@ -56,6 +56,14 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             || echo "::warning::month-recap call failed"
 
+      - name: Debt due reminders (9am local / 8am UTC)
+        # 3 days before a debt is due and on the day, once per due date
+        if: github.event.schedule == '0 8 * * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          curl -fsS -X GET ${{ env.APP_URL }}/api/cron/debt-reminders \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            || echo "::warning::debt-reminders call failed"
+
       - name: Goal Deadlines Check (8am local / 7am UTC)
         if: github.event.schedule == '0 7 * * *' || github.event_name == 'workflow_dispatch'
         run: |

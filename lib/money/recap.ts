@@ -1,8 +1,8 @@
 // A finished month at a glance: what was saved of what came in, where the money
 // went, the biggest expense and how it went against the budget. Shown in the Log
-// and sent as a notification on the 1st. Savings moves are not spending (see summary.ts).
+// and sent as a notification on the 1st. Savings and debts are not spending (see summary.ts).
 
-import { categoryName, isSavingsEntry, summarize, type EntryLike, type Totals } from '@/lib/money/summary'
+import { categoryName, isSpending, summarize, type EntryLike, type Totals } from '@/lib/money/summary'
 
 export interface RecapEntry extends EntryLike {
   title: string
@@ -24,6 +24,7 @@ export interface MonthRecap {
   top: { name: string | null; icon: string | null; amount: number; share: number }[]  // up to 3, biggest first
   biggest: { title: string; amount: number; name: string | null } | null
   budget: { total: number; spent: number; left: number; over: { name: string; budget: number; spent: number }[] } | null
+  paidOff: string[]                 // debts finished this month (see paidOffIn in debts.ts)
 }
 
 const round = (n: number) => Math.round(n * 100) / 100
@@ -46,11 +47,11 @@ export function previousMonth(month: string) {
 
 export const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 
-export function monthRecap(month: string, entries: RecapEntry[], budget: RecapBudget | null = null): MonthRecap {
+export function monthRecap(month: string, entries: RecapEntry[], budget: RecapBudget | null = null, paidOff: string[] = []): MonthRecap {
   const { start, end } = monthRange(month)
   const inMonth = entries.filter(e => e.entry_date >= start && e.entry_date < end)
   const totals = summarize(inMonth)
-  const spending = inMonth.filter(e => e.type === 'expense' && !isSavingsEntry(e))
+  const spending = inMonth.filter(isSpending)
 
   // Where the money went, by category; entries without one are grouped together
   const byCategory = new Map<string, { name: string | null; icon: string | null; amount: number }>()
@@ -90,5 +91,6 @@ export function monthRecap(month: string, entries: RecapEntry[], budget: RecapBu
             .sort((a, b) => (b.spent - b.budget) - (a.spent - a.budget)),
         }
       : null,
+    paidOff,
   }
 }

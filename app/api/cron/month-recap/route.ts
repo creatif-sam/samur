@@ -5,6 +5,7 @@ import { translate, type Language } from '@/lib/i18n'
 import { currencies } from '@/lib/currencies'
 import { formatMoney } from '@/lib/money/format'
 import { monthRange, monthRecap, previousMonth, type RecapBudget, type RecapEntry } from '@/lib/money/recap'
+import { paidOffIn, type Debt } from '@/lib/money/debts'
 
 // The 1st of the month: everyone who logged money last month gets a short recap
 // (spent, saved, where most of it went, how it went against the budget). Tapping it
@@ -50,14 +51,15 @@ export async function GET(request: Request) {
         .eq('user_id', userId).eq('type', 'money_recap').eq('data->>month', month).limit(1)
       if (already?.length) { skipped.push(userId); continue }
 
-      const [{ data: entries }, budget, { data: prefs }, { data: auth }] = await Promise.all([
-        service.from('money_entries').select('title, amount, type, entry_date, category_id, money_categories(name, icon)')
+      const [{ data: entries }, budget, paidOff, { data: prefs }, { data: auth }] = await Promise.all([
+        service.from('money_entries').select('*, money_categories(name, icon)')
           .eq('user_id', userId).gte('entry_date', start).lt('entry_date', end),
         loadBudget(service, userId, month),
+        loadPaidOff(service, userId, month),
         service.from('user_preferences').select('currency').eq('user_id', userId).maybeSingle(),
         service.auth.admin.getUserById(userId),
       ])
-      const recap = monthRecap(month, (entries ?? []) as unknown as RecapEntry[], budget)
+      const recap = monthRecap(month, (entries ?? []) as unknown as RecapEntry[], budget, paidOff)
       if (recap.entries === 0) continue
 
       const lang: Language = auth?.user?.user_metadata?.language === 'fr' ? 'fr' : 'en'
@@ -71,6 +73,8 @@ export async function GET(request: Request) {
       const parts = [t('Spent {amount}', { amount: money(recap.totals.spent) })]
       if (recap.totals.saved > 0) parts.push(t('saved {amount}', { amount: money(recap.totals.saved) }))
       if (recap.top[0]) parts.push(t('most on {name}', { name: recap.top[0].name ?? t('Uncategorized') }))
+      if (recap.totals.debts > 0) parts.push(t('{amount} to debts', { amount: money(recap.totals.debts) }))
+      if (recap.paidOff.length) parts.push(t('paid off {list} 🎉', { list: recap.paidOff.join(', ') }))
       if (recap.budget) {
         parts.push(recap.budget.left >= 0
           ? t('within budget')
@@ -93,6 +97,16 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json({ ok: failed.length === 0, month, sent, skipped: skipped.length, failed }, { status: failed.length ? 502 : 200 })
+}
+
+// Debts finished that month; none before the debts table exists
+async function loadPaidOff(service: ReturnType<typeof createServiceClient>, userId: string, month: string): Promise<string[]> {
+  const { data: debts, error } = await service.from('debts').select('*').eq('user_id', userId).not('closed_at', 'is', null)
+  if (error || !debts?.length) return []
+  const closed = (debts as Debt[]).filter(d => d.closed_at?.slice(0, 7) === month)
+  if (!closed.length) return []
+  const { data: entries } = await service.from('money_entries').select('amount, type, entry_date, debt_id').eq('user_id', userId).in('debt_id', closed.map(d => d.id))
+  return paidOffIn(month, closed, entries ?? [], new Date().toISOString().slice(0, 10))
 }
 
 async function loadBudget(service: ReturnType<typeof createServiceClient>, userId: string, month: string): Promise<RecapBudget | null> {

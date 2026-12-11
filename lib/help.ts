@@ -141,7 +141,7 @@ export const HELP = {
   },
   'planner.money': {
     title: 'Money',
-    text: 'Log records money in and out; tap an entry to change or delete it. Money moved to a savings category counts as saved, not spent. Charts shows where it goes, and Budget sets limits per category.',
+    text: 'Log records money in and out; tap an entry to change or delete it. Savings and debt payments aren\'t counted as spending. Charts shows where it goes, Budget sets limits per category, and Debts tracks what you owe or are owed.',
   },
 
   // ── Notes ──

@@ -9,13 +9,14 @@ import { MoneyEntry } from '@/lib/types'
 import { checkMonthlyBudgetAlerts } from '@/lib/money/checkMonthlyBudgetAlerts'
 import { formatWeekRange, parseDateKey, toLocalDateKey, weekStart } from '@/lib/money/dates'
 import { useMoneyFormat } from '@/lib/money/useMoneyFormat'
-import { compareSpending, isSavingsEntry, spentOf, summarize } from '@/lib/money/summary'
-import { ChevronLeft, ChevronRight, Download, PiggyBank, Search, TrendingDown, TrendingUp, X } from 'lucide-react'
+import { compareSpending, isDebtEntry, isSavingsEntry, spentOf, summarize } from '@/lib/money/summary'
+import { ChevronLeft, ChevronRight, Download, HandCoins, PiggyBank, Search, TrendingDown, TrendingUp, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { MonthRecapCard, RecapBanner, markRecapSeen, recapSeen } from './MonthRecap'
 import { previousMonth } from '@/lib/money/recap'
+import { debtEntryLabel, useDebtNames } from './debtLabels'
 
 type Scope = 'month' | 'week' | 'all'
 
@@ -27,6 +28,9 @@ type Grouped = {
 }
 
 function getEntryAccent(e: MoneyEntry) {
+  if (isDebtEntry(e)) {
+    return { border: 'border-l-4 border-l-indigo-400 dark:border-l-indigo-500', icon: 'bg-indigo-50 dark:bg-indigo-950/40', amount: 'text-indigo-600 dark:text-indigo-400', sign: e.type === 'income' ? '←' : '→' }
+  }
   if (isSavingsEntry(e)) {
     return { border: 'border-l-4 border-l-amber-400 dark:border-l-amber-500', icon: 'bg-amber-50 dark:bg-amber-950/40', amount: 'text-amber-600 dark:text-amber-400', sign: e.type === 'income' ? '←' : '→' }
   }
@@ -55,6 +59,7 @@ export default function MoneyLog({
   const [recapDismissed, setRecapDismissed] = useState(true) // until storage is read
   const [allEntries, setAllEntries] = useState<MoneyEntry[] | null>(null) // for searching every period
   const { symbol, format } = useMoneyFormat()
+  const debtNames = useDebtNames()
   const [searchQuery, setSearchQuery] = useState('')
   const [editingEntry, setEditingEntry] = useState<MoneyEntry | null>(null)
   const [scope, setScope] = useState<Scope>('month')
@@ -81,7 +86,7 @@ export default function MoneyLog({
     const [{ data }, prev] = await Promise.all([
       query.order('entry_date', { ascending: false }).order('created_at', { ascending: false }),
       before
-        ? supabase.from('money_entries').select('amount, type, entry_date, money_categories(name)').eq('user_id', user.id)
+        ? supabase.from('money_entries').select('*, money_categories(name)').eq('user_id', user.id)
           .gte('entry_date', toLocalDateKey(before.start)).lt('entry_date', toLocalDateKey(before.end))
         : Promise.resolve({ data: null }),
     ])
@@ -199,7 +204,7 @@ export default function MoneyLog({
         parseDateKey(entry.entry_date).toLocaleDateString(appLocale()),
         entry.title,
         entry.amount.toFixed(2),
-        isSavingsEntry(entry) ? tr('Savings') : entry.type === 'income' ? t.money.income : t.money.expense,
+        isDebtEntry(entry) ? tr('Debt') : isSavingsEntry(entry) ? tr('Savings') : entry.type === 'income' ? t.money.income : t.money.expense,
         entry.money_categories?.name ?? t.money.uncategorized,
       ]
       csvRows.push(row.map(escape).join(','))
@@ -358,6 +363,14 @@ export default function MoneyLog({
               <PiggyBank className="h-3 w-3" /> {tr('Money moved to savings is not counted as spending.')}
             </p>
           )}
+          {totals.debts !== 0 && (
+            <p className="mt-1.5 flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
+              <HandCoins className="h-3 w-3" />
+              {totals.debts > 0
+                ? tr('{amount} went to debts, not counted as spending.', { amount: format(totals.debts) })
+                : tr('{amount} came in from debts (borrowed or paid back to you), not counted as income.', { amount: format(-totals.debts) })}
+            </p>
+          )}
         </div>
       )}
 
@@ -394,13 +407,17 @@ export default function MoneyLog({
                       className={`flex w-full items-center gap-3 overflow-hidden rounded-xl border border-slate-200/80 bg-white p-3.5 text-left transition active:scale-[0.99] dark:border-slate-800/80 dark:bg-slate-900 ${accent.border}`}
                     >
                       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg ${accent.icon}`}>
-                        {e.money_categories?.icon ?? '💰'}
+                        {e.money_categories?.icon ?? (isDebtEntry(e) ? '🤝' : '💰')}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium text-slate-900 dark:text-white">{e.title}</div>
                         <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                          {e.money_categories?.name ? tr(e.money_categories.name) : t.money.uncategorized}
-                          {isSavingsEntry(e) && <> · {e.type === 'income' ? tr('from savings') : tr('to savings')}</>}
+                          {isDebtEntry(e)
+                            ? debtEntryLabel(e, debtNames, tr)
+                            : <>
+                                {e.money_categories?.name ? tr(e.money_categories.name) : t.money.uncategorized}
+                                {isSavingsEntry(e) && <> · {e.type === 'income' ? tr('from savings') : tr('to savings')}</>}
+                              </>}
                         </div>
                       </div>
                       <div className={`shrink-0 text-sm font-semibold tabular-nums ${accent.amount}`}>

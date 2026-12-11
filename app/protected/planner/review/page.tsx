@@ -163,7 +163,7 @@ export default function WeeklyReviewPage() {
         .eq('status', 'reading'),
 
       supabase.from('money_entries')
-        .select('amount, type, entry_date, money_categories(name)')
+        .select('*, money_categories(name)')
         .eq('user_id', user.id)
         .gte('entry_date', startStr)
         .lt('entry_date', endStr),

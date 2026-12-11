@@ -1,6 +1,6 @@
 import { pushNotificationService } from '@/lib/push-notifications'
 import { toLocalDateKey } from '@/lib/money/dates'
-import { isSavingsCategory } from '@/lib/money/summary'
+import { spentOf, type EntryLike } from '@/lib/money/summary'
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 
@@ -58,7 +58,7 @@ export async function POST() {
       await Promise.all([
         supabase
           .from('money_entries')
-          .select('amount, money_categories(name)')
+          .select('*, money_categories(name)')
           .eq('user_id', user.id)
           .eq('type', 'expense')
           .gte('entry_date', periodStart)
@@ -80,11 +80,8 @@ export async function POST() {
       )
     }
 
-    // Money moved to savings isn't spending
-    const spent = (expenses ?? []).reduce((sum, entry) => {
-      const cat = Array.isArray(entry.money_categories) ? entry.money_categories[0] : entry.money_categories
-      return isSavingsCategory((cat as { name?: string } | null)?.name) ? sum : sum + Number(entry.amount ?? 0)
-    }, 0)
+    // Money moved to savings or paid towards a debt isn't spending
+    const spent = spentOf((expenses ?? []) as unknown as EntryLike[])
     const spentPercent = Math.floor((spent / Number(budgetPeriod.total_budget)) * 100)
     const sentThresholds = new Set((sentAlerts ?? []).map(alert => alert.threshold_percent))
     const thresholdsToSend = MONTHLY_THRESHOLDS.filter(

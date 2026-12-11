@@ -41,7 +41,7 @@ export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   'planner.quickadd': { title: 'Ajout rapide', text: 'Écris un événement en une ligne, comme Sport demain 7h 1h ou Réunion demain 9h à 10h. Sans heure, il va dans ton prochain créneau libre.' },
   'planner.wrapup': { title: 'Clôturer la journée', text: 'Avant de dormir, déplace les événements non faits à demain, reporte ton Top 3 inachevé et écris une ligne sur ta journée. Chaque ligne se coche toute seule une fois faite.' },
   'planner.partnerweek': { title: 'Sa semaine', text: 'Les gros cailloux de ton partenaire et les événements qu’il partage avec toi. Touche l’applaudissement sur ce qu’il a terminé pour l’encourager ; il reçoit une notification.' },
-  'planner.money': { title: 'Argent', text: 'Journal enregistre les entrées et sorties ; touche une entrée pour la modifier ou la supprimer. L’argent mis dans une catégorie Épargne compte comme épargné, pas dépensé. Graphiques montre où il va, et Budget fixe des limites par catégorie.' },
+  'planner.money': { title: 'Argent', text: 'Journal enregistre les entrées et sorties ; touche une entrée pour la modifier ou la supprimer. L’épargne et les remboursements de dettes ne comptent pas comme dépenses. Graphiques montre où va l’argent, Budget fixe des limites par catégorie, et Dettes suit ce que tu dois ou ce qu’on te doit.' },
 
   // ── Notes ──
   'library.feed': { title: 'Fil', text: 'Les livres que tu partages avec ton partenaire sont sur Notre étagère, avec vos deux progressions. Les notes écrites en notant tes pages apparaissent ici ; touche un livre pour ne voir que ses notes, et aime celles qui te parlent.' },

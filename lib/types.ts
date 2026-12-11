@@ -161,6 +161,7 @@ export type MoneyEntry = {
   category_id: string | null
   entry_date: string
   created_at: string
+  debt_id?: string | null   // set when it's a debt payment (see lib/money/debts.ts)
 
   money_categories?: {
     id: string

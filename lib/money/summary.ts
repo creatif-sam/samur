@@ -1,12 +1,16 @@
 // How money entries add up. Moving money into savings isn't spending: an expense in a
 // savings category counts as "saved", and income from a savings category (taking money
 // back out) lowers what was saved instead of counting as earnings.
+// Debts work the same way: an entry tied to a debt (a repayment, money lent or
+// borrowed, money paid back to you) is neither spending nor income; it counts
+// under "debts" instead.
 
 export type MoneyType = 'income' | 'expense'
 export interface EntryLike {
   amount: number
   type: MoneyType
   entry_date: string
+  debt_id?: string | null
   money_categories?: { name?: string | null } | { name?: string | null }[] | null
 }
 
@@ -22,27 +26,34 @@ export const categoryName = (e: EntryLike) => {
   return c?.name ?? null
 }
 export const isSavingsEntry = (e: EntryLike) => isSavingsCategory(categoryName(e))
+export const isDebtEntry = (e: Pick<EntryLike, 'debt_id'>) => !!e.debt_id
+
+// Real spending: an expense that isn't a move to savings or money towards a debt.
+// Every total, chart and budget uses this one rule.
+export const isSpending = (e: EntryLike) => e.type === 'expense' && !isDebtEntry(e) && !isSavingsEntry(e)
 
 export interface Totals {
   income: number  // money earned (not counting money taken out of savings)
   spent: number   // money spent (not counting money put into savings)
   saved: number   // put into savings, minus what was taken back out
-  left: number    // income - spent - saved
+  debts: number   // towards debts (repaid or lent), minus what came back
+  left: number    // income - spent - saved - debts
 }
 
 export function summarize(entries: EntryLike[]): Totals {
-  let income = 0, spent = 0, saved = 0
+  let income = 0, spent = 0, saved = 0, debts = 0
   for (const e of entries) {
     const amount = Number(e.amount) || 0
-    if (isSavingsEntry(e)) saved += e.type === 'expense' ? amount : -amount
+    if (isDebtEntry(e)) debts += e.type === 'expense' ? amount : -amount
+    else if (isSavingsEntry(e)) saved += e.type === 'expense' ? amount : -amount
     else if (e.type === 'income') income += amount
     else spent += amount
   }
   const round = (n: number) => Math.round(n * 100) / 100
-  return { income: round(income), spent: round(spent), saved: round(saved), left: round(income - spent - saved) }
+  return { income: round(income), spent: round(spent), saved: round(saved), debts: round(debts), left: round(income - spent - saved - debts) }
 }
 
-// Spending only (savings left out), e.g. for a day's heading, the charts and the budget
+// Spending only (savings and debts left out), e.g. for a day's heading, the charts and the budget
 export const spentOf = (entries: EntryLike[]) => summarize(entries).spent
 
 // This period against the one before: how much more or less was spent

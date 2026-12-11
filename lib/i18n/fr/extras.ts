@@ -212,8 +212,6 @@ export const EXTRAS: Record<string, string> = {
   'When your partner prays or meditates, prays for your requests, your prayer times and streak nudges': 'Quand ton partenaire prie ou médite, prie pour tes demandes, tes heures de prière et les encouragements de série',
   'Reading & work log': 'Lecture et sessions de travail',
   'Daily reading and creative work reminders': 'Rappels de lecture et de travail créatif',
-  'Budget alerts & monthly recap': 'Alertes de budget et bilan du mois',
-  'When spending crosses your budget thresholds, and a recap of your month on the 1st': 'Quand tes dépenses dépassent tes seuils de budget, et un bilan de ton mois le 1er',
   'Weekly summary email': 'E-mail du résumé hebdomadaire',
   'Sunday email with your week at a glance': 'Un e-mail le dimanche avec ta semaine en bref',
   'At start': 'Au début',

@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { BarChart3, CheckCircle2, PiggyBank, Receipt, TriangleAlert, X } from 'lucide-react'
+import { BarChart3, CheckCircle2, HandCoins, PartyPopper, PiggyBank, Receipt, TriangleAlert, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { monthRecap, type RecapBudget, type RecapEntry } from '@/lib/money/recap'
+import { paidOffIn, type Debt } from '@/lib/money/debts'
+import { toLocalDateKey } from '@/lib/money/dates'
 
 // A finished month at a glance, at the top of the Log when you look at it: what
 // you saved of what came in, your top categories, the biggest expense and how the
@@ -37,17 +39,30 @@ async function loadBudget(month: string): Promise<RecapBudget | null> {
   }
 }
 
+// Debts finished that month (none before the debts table exists)
+async function loadPaidOff(month: string): Promise<string[]> {
+  const supabase = createClient()
+  const { data: debts, error } = await supabase.from('debts').select('*').not('closed_at', 'is', null)
+  if (error || !debts?.length) return []
+  const closed = (debts as Debt[]).filter(d => d.closed_at?.slice(0, 7) === month)
+  if (!closed.length) return []
+  const { data: entries } = await supabase.from('money_entries').select('amount, type, entry_date, debt_id').in('debt_id', closed.map(d => d.id))
+  return paidOffIn(month, closed, entries ?? [], toLocalDateKey(new Date()))
+}
+
 export function MonthRecapCard({ month, entries, format }: { month: string; entries: RecapEntry[]; format: (n: number) => string }) {
   const { tr, locale } = useTranslation()
   const [budget, setBudget] = useState<RecapBudget | null>(null)
+  const [paidOff, setPaidOff] = useState<string[]>([])
 
   useEffect(() => {
     let live = true
     loadBudget(month).then(b => { if (live) setBudget(b) }).catch(() => { /* no budget shown */ })
+    loadPaidOff(month).then(p => { if (live) setPaidOff(p) }).catch(() => { /* none shown */ })
     return () => { live = false }
   }, [month])
 
-  const recap = useMemo(() => monthRecap(month, entries, budget), [month, entries, budget])
+  const recap = useMemo(() => monthRecap(month, entries, budget, paidOff), [month, entries, budget, paidOff])
   if (recap.entries === 0) return null
   const { totals, savedShare, top, biggest } = recap
 
@@ -95,6 +110,20 @@ export function MonthRecapCard({ month, entries, format }: { month: string; entr
         <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
           <Receipt className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{tr('Biggest expense: {title}, {amount}', { title: biggest.title, amount: format(biggest.amount) })}</span>
+        </p>
+      )}
+
+      {/* Debts: what went to them, and any finished */}
+      {totals.debts > 0 && (
+        <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+          <HandCoins className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500" />
+          <span>{tr('{amount} went to debts.', { amount: format(totals.debts) })}</span>
+        </p>
+      )}
+      {recap.paidOff.length > 0 && (
+        <p className="mt-2 flex items-start gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
+          <PartyPopper className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>{tr('Paid off: {list}', { list: recap.paidOff.join(', ') })}</span>
         </p>
       )}
 

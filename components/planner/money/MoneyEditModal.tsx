@@ -103,10 +103,12 @@ export default function MoneyEditModal({
 
         <h3 className="text-lg font-bold">{t.money.editEntry}</h3>
 
-        {/* TYPE TABS */}
+        {/* TYPE TABS (fixed for a debt payment: it decides how the debt's balance moves) */}
+        {entry.debt_id && <p className="-mb-2 text-[11px] text-muted-foreground">{tr('Part of a debt: change it in Debts.')}</p>}
         <div className="flex gap-2 rounded-xl bg-muted p-1">
           <Button
             variant="ghost"
+            disabled={!!entry.debt_id}
             onClick={() => setType('expense')}
             className={`flex-1 rounded-lg ${
               type === 'expense'
@@ -120,6 +122,7 @@ export default function MoneyEditModal({
 
           <Button
             variant="ghost"
+            disabled={!!entry.debt_id}
             onClick={() => setType('income')}
             className={`flex-1 rounded-lg ${
               type === 'income'

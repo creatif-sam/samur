@@ -11,6 +11,7 @@ import { PLANNER } from '@/lib/i18n/fr/planner'
 import { LIBRARY } from '@/lib/i18n/fr/library'
 import { EXTRAS } from '@/lib/i18n/fr/extras'
 import { BOOKING } from '@/lib/i18n/fr/booking'
+import { DEBTS } from '@/lib/i18n/fr/debts'
 
 export const FR: Record<string, string> = {
   ...COMMON,
@@ -22,4 +23,5 @@ export const FR: Record<string, string> = {
   ...LIBRARY,
   ...EXTRAS,
   ...BOOKING,
+  ...DEBTS,
 }

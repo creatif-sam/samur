@@ -14,7 +14,7 @@ import { ArrowDownCircle, ArrowUpCircle, X } from 'lucide-react'
 import { formatWeekRange, parseDateKey, toLocalDateKey, weekStart, yearOptions } from '@/lib/money/dates'
 import { useMoneyFormat } from '@/lib/money/useMoneyFormat'
 import { useTranslation } from '@/contexts/TranslationContext'
-import { isSavingsCategory } from '@/lib/money/summary'
+import { isDebtEntry, isSavingsCategory } from '@/lib/money/summary'
 
 type Mode = 'expense' | 'income'
 type Scope = 'week' | 'month' | 'year'
@@ -33,6 +33,7 @@ type MoneyChartEntry = {
   title: string
   amount: number
   entry_date: string
+  debt_id?: string | null
   money_categories:
     | {
         id: string
@@ -76,6 +77,7 @@ export default function MoneyCharts() {
     useState<CategoryTotal | null>(null)
 
   const [entries, setEntries] = useState<MoneyChartEntry[]>([])
+  const [debtTotal, setDebtTotal] = useState(0) // debt payments, shown apart (not spending)
 
   const fetchData = useCallback(async () => {
     const {
@@ -99,13 +101,15 @@ export default function MoneyCharts() {
 
     const { data } = await supabase
       .from('money_entries')
-      .select('id, title, amount, entry_date, money_categories(id, name, icon)')
+      .select('*, money_categories(id, name, icon)')
       .eq('user_id', user.id)
       .eq('type', mode)
       .gte('entry_date', toLocalDateKey(start))
       .lt('entry_date', toLocalDateKey(end))
 
-    setEntries((data ?? []) as MoneyChartEntry[])
+    const rows = (data ?? []) as MoneyChartEntry[]
+    setEntries(rows.filter(e => !isDebtEntry(e)))
+    setDebtTotal(rows.filter(isDebtEntry).reduce((sum, e) => sum + Number(e.amount), 0))
   }, [mode, month, scope, supabase, weekOffset, year])
 
   useEffect(() => {
@@ -350,6 +354,13 @@ export default function MoneyCharts() {
             {mode === 'expense'
               ? tr('Plus {amount} moved to savings (not counted)', { amount: format(savingsTotal) })
               : tr('Plus {amount} taken from savings (not counted)', { amount: format(savingsTotal) })}
+          </div>
+        )}
+        {debtTotal > 0 && (
+          <div className="mt-1 text-xs text-indigo-700 dark:text-indigo-300">
+            {mode === 'expense'
+              ? tr('Plus {amount} towards debts (not counted)', { amount: format(debtTotal) })
+              : tr('Plus {amount} from debts (not counted)', { amount: format(debtTotal) })}
           </div>
         )}
       </div>
