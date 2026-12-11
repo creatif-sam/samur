@@ -3,7 +3,7 @@ import { Shield, Lock, Users, Database, Trash2, Mail, Bell, Baby, RefreshCw, Glo
 import Link from 'next/link';
 
 const PrivacyPolicy = () => {
-  const lastUpdated = "August 22, 2026";
+  const lastUpdated = "December 11, 2026";
 
   return (
     <div className="min-h-screen bg-white text-gray-800 font-sans">
@@ -47,7 +47,7 @@ const PrivacyPolicy = () => {
           <ul className="list-disc ml-6 space-y-3">
             <li><strong>Account information:</strong> Email address, name, and password (handled securely via Supabase Auth). We never see or store your plaintext password.</li>
             <li><strong>Profile content:</strong> Profile photo, business card details, and any videos/images you choose to upload.</li>
-            <li><strong>Personal content you create:</strong> Goals and vision boards (including images), daily planner entries and tasks, journal/notebook entries, meditation and prayer logs, Bible reading progress, quizzes, and work logs.</li>
+            <li><strong>Personal content you create:</strong> Goals and vision boards (including images), daily planner entries and tasks, journal/notebook entries, meditation and prayer logs, Bible reading progress, and work logs.</li>
             <li><strong>Financial data:</strong> Budget categories, transactions, and money-planner entries you manually enter. We do not connect to bank accounts or process payments — this data is for your personal tracking only.</li>
             <li><strong>Community content:</strong> Posts, comments, and goals you explicitly share with a partner or the community feed.</li>
             <li><strong>Notifications data:</strong> Push notification subscription details (a device/browser push token or Expo push token) and your notification preferences, used solely to deliver reminders to your device.</li>
