@@ -2,7 +2,7 @@
 
 import { useTranslation } from '@/contexts/TranslationContext'
 import { HelpTip } from '@/components/ui/help-tip'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import DailyPlanner from '@/components/planner/DailyPlanner'
 import { Button } from '@/components/ui/button'
 import { Clock, Wallet } from 'lucide-react'
@@ -13,6 +13,11 @@ type PlanningMode = 'time' | 'money'
 export default function DayPlannerPage(): React.JSX.Element {
   const { tr } = useTranslation()
   const [mode, setMode] = useState<PlanningMode>('time')
+
+  // ?mode=money opens Money straight away (the monthly recap notification links here)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('mode') === 'money') setMode('money')
+  }, [])
 
   return (
     // Changed to use 'text-foreground' for automatic theme text switching

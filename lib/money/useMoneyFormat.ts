@@ -4,11 +4,11 @@ import { appLocale } from '@/lib/i18n'
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { currencies } from '@/lib/currencies'
+import { formatMoney } from '@/lib/money/format'
 
 const DEFAULT_SYMBOL = '₵'
 
 // Formats amounts with the currency chosen on the profile page.
-// Whole numbers drop the decimals ("₵1,250"), others keep two ("₵12.50").
 export function useMoneyFormat() {
   const [symbol, setSymbol] = useState(DEFAULT_SYMBOL)
 
@@ -28,18 +28,7 @@ export function useMoneyFormat() {
     void loadSymbol()
   }, [])
 
-  const format = useCallback(
-    (amount: number) => {
-      const rounded = Math.round(amount * 100) / 100
-      const digits = Number.isInteger(rounded) ? 0 : 2
-      const value = Math.abs(rounded).toLocaleString(appLocale(), {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-      })
-      return `${rounded < 0 ? '-' : ''}${symbol}${value}`
-    },
-    [symbol]
-  )
+  const format = useCallback((amount: number) => formatMoney(amount, symbol, appLocale()), [symbol])
 
   return { symbol, format }
 }

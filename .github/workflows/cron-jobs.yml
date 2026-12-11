@@ -48,6 +48,14 @@ jobs:
           curl -fsS -X GET ${{ env.APP_URL }}/api/cron/morning-planner \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
 
+      - name: Monthly money recap (first days of a month, 9am local / 8am UTC)
+        # Runs every morning; the route only sends in the first 3 days of a month, once
+        if: github.event.schedule == '0 8 * * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          curl -fsS -X GET ${{ env.APP_URL }}/api/cron/month-recap \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            || echo "::warning::month-recap call failed"
+
       - name: Goal Deadlines Check (8am local / 7am UTC)
         if: github.event.schedule == '0 7 * * *' || github.event_name == 'workflow_dispatch'
         run: |

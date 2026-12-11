@@ -14,6 +14,8 @@ import { ChevronLeft, ChevronRight, Download, PiggyBank, Search, TrendingDown, T
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { useTranslation } from '@/contexts/TranslationContext'
+import { MonthRecapCard, RecapBanner, markRecapSeen, recapSeen } from './MonthRecap'
+import { previousMonth } from '@/lib/money/recap'
 
 type Scope = 'month' | 'week' | 'all'
 
@@ -49,6 +51,8 @@ export default function MoneyLog({
 
   const [entries, setEntries] = useState<MoneyEntry[]>([])
   const [previousSpent, setPreviousSpent] = useState<number | null>(null)
+  const [previousCount, setPreviousCount] = useState(0)
+  const [recapDismissed, setRecapDismissed] = useState(true) // until storage is read
   const [allEntries, setAllEntries] = useState<MoneyEntry[] | null>(null) // for searching every period
   const { symbol, format } = useMoneyFormat()
   const [searchQuery, setSearchQuery] = useState('')
@@ -83,12 +87,23 @@ export default function MoneyLog({
     ])
     setEntries((data ?? []) as MoneyEntry[])
     setPreviousSpent(before && prev.data ? spentOf(prev.data as unknown as MoneyEntry[]) : null)
+    setPreviousCount(before && prev.data ? prev.data.length : 0)
     setAllEntries(null) // a search reloads everything fresh
   }, [range, supabase])
 
   useEffect(() => {
     void fetchEntries()
   }, [fetchEntries])
+
+  // Opened from the recap notification: /protected/planner/day?mode=money&month=2026-11
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('month')
+    const match = wanted?.match(/^(\d{4})-(\d{2})$/)
+    if (!match) return
+    setScope('month')
+    setYear(Number(match[1]))
+    setMonth(Number(match[2]) - 1)
+  }, [])
 
   // Searching looks through every period, not only the one on screen
   const searching = searchQuery.trim().length > 0
@@ -228,6 +243,18 @@ export default function MoneyLog({
   const previousName = scope === 'week'
     ? tr('last week')
     : new Date(year, month - 1, 1).toLocaleDateString(appLocale(), { month: 'long' })
+  // A finished month gets its recap; early in a month, a banner points to last month's
+  const viewedMonth = `${year}-${String(month + 1).padStart(2, '0')}`
+  const pastMonth = scope === 'month' && (year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth()))
+  const lastMonth = previousMonth(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
+  const showBanner = scope === 'month' && atCurrent && !searching && now.getDate() <= 7 && previousCount > 0 && !recapDismissed
+  useEffect(() => { setRecapDismissed(recapSeen(lastMonth)) }, [lastMonth])
+  useEffect(() => {
+    if (pastMonth && viewedMonth === lastMonth) { markRecapSeen(lastMonth); setRecapDismissed(true) }
+  }, [pastMonth, viewedMonth, lastMonth])
+  function openRecap() { stepPeriod(-1) }
+  function dismissRecap() { markRecapSeen(lastMonth); setRecapDismissed(true) }
+
   const comparison = !searching && previousSpent !== null && (totals.spent > 0 || previousSpent > 0)
     ? compareSpending(totals.spent, previousSpent)
     : null
@@ -269,6 +296,8 @@ export default function MoneyLog({
           )}
         </div>
       </div>
+
+      {showBanner && <RecapBanner month={lastMonth} onOpen={openRecap} onDismiss={dismissRecap} />}
 
       {/* Search (every period) and export */}
       <div className="flex items-center gap-2">
@@ -331,6 +360,8 @@ export default function MoneyLog({
           )}
         </div>
       )}
+
+      {pastMonth && !searching && entries.length > 0 && <MonthRecapCard month={viewedMonth} entries={entries} format={format} />}
 
       {/* Entries, by day, each day with what was spent */}
       {grouped.length === 0 ? (

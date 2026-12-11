@@ -33,7 +33,7 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   { key: 'posts', group: 'Partner', label: 'Posts & comments', description: 'Shared posts, comments, likes and @mentions', types: ['post', 'comment', 'mention', 'like'] },
   { key: 'prayer', group: 'Partner', label: 'Prayer & meditation', description: 'When your partner prays or meditates, prays for your requests, your prayer times and streak nudges', types: ['meditation', 'partner_prayer', 'partner_prayer_nudge', 'request_prayed', 'prayer_reminder'] },
   { key: 'reading_reminders', group: 'Habits', label: 'Reading & work log', description: 'Daily reading and creative work reminders', types: ['reading_reminder', 'work_log_reminder'] },
-  { key: 'money_alerts', group: 'Habits', label: 'Budget alerts', description: 'When spending crosses your budget thresholds', types: ['budget_alert'] },
+  { key: 'money_alerts', group: 'Habits', label: 'Budget alerts & monthly recap', description: 'When spending crosses your budget thresholds, and a recap of your month on the 1st', types: ['budget_alert', 'money_recap'] },
   { key: 'weekly_summary', group: 'Habits', label: 'Weekly summary email', description: 'Sunday email with your week at a glance', types: [] },
 ]
 
@@ -93,6 +93,8 @@ export function notificationUrl(n: { type?: string | null; data?: { url?: string
       return '/protected/posts?tab=prayer'
     case 'budget_alert':
       return '/protected/planner/day'
+    case 'money_recap':
+      return '/protected/planner/day?mode=money'
     case 'message':
     case 'partner_invite':
       return '/protected/profile'
@@ -120,6 +122,7 @@ export function notificationIcon(type: string | null | undefined) {
     case 'reading_reminder': return '📚'
     case 'work_log_reminder': return '✍️'
     case 'budget_alert': return '💰'
+    case 'money_recap': return '📊'
     case 'partner_invite': return '🤝'
     default: return '🔔'
   }
