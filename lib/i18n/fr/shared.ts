@@ -177,7 +177,5 @@ export const SHARED: Record<string, string> = {
   '{days} {days:day|days} ago': 'il y a {days} {days:jour|jours}',
 
   // Library tabs
-  'Quiz': 'Quiz',
   'Library': 'Bibliothèque',
-  'Read • Quiz • Create': 'Lire • Quiz • Créer',
 }

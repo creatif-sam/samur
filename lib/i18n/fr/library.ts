@@ -1,4 +1,4 @@
-// Library: Bible, reading, work sessions (Create) and quizzes
+// Library: Bible, reading, work sessions (Create) and the Feed
 export const LIBRARY: Record<string, string> = {
   // Bible search and browsing
   'Type a reference like': 'Saisis une référence comme',
@@ -286,23 +286,6 @@ export const LIBRARY: Record<string, string> = {
   'Start a session': 'Commencer une session',
   'Or log a past session': 'Ou ajouter une session passée',
 
-  // Quiz
-  'A quiz must have at least 3 questions': 'Un quiz doit avoir au moins 3 questions',
-  'Quiz created successfully': 'Quiz créé',
-  'Quiz title': 'Titre du quiz',
-  'Description or scripture foundation': 'Description ou fondement biblique',
-  'Scripture reference': 'Référence biblique',
-  'Reflective question': 'Question de réflexion',
-  'Yes is correct': 'Oui est la bonne réponse',
-  'No is correct': 'Non est la bonne réponse',
-  'Add Question': 'Ajouter une question',
-  'Create Quiz': 'Créer le quiz',
-  'Wrong answers: {wrong_count}': 'Mauvaises réponses : {wrong_count}',
-  'Take Quiz': 'Faire le quiz',
-  'Wrong answers: {wrong}': 'Mauvaises réponses : {wrong}',
-  'Examine yourself whether you be in the faith': 'Examinez-vous vous-mêmes, pour savoir si vous êtes dans la foi',
-  'Return': 'Retour',
-  'Submit': 'Valider',
   // Library Feed
   "Read • Feed • Create": "Lire • Fil • Créer",
   "Likes need a quick database update first: run the Library Feed migration in Supabase.": "Les « j'aime » demandent d'abord une petite mise à jour : exécute la migration du Fil de la bibliothèque dans Supabase.",
