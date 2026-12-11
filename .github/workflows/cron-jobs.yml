@@ -17,7 +17,7 @@ on:
     - cron: '0 19 * * *'
     # Evening reflection & work log - 22:30 UTC (11:30 PM local UTC+1)
     - cron: '30 22 * * *'
-    # Weekly summary email - Every Sunday at 8:00 UTC (9:00 AM local UTC+1)
+    # Weekly summary and time & money emails - Every Sunday at 8:00 UTC (9:00 AM local UTC+1)
     - cron: '0 8 * * 0'
 
   # Allow manual trigger from GitHub UI
@@ -98,4 +98,12 @@ jobs:
         if: github.event.schedule == '0 8 * * 0' || github.event_name == 'workflow_dispatch'
         run: |
           curl -fsS -X GET ${{ env.APP_URL }}/api/cron/weekly-summary \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+
+      - name: Time & Money Email (Sunday 9am local / 8am UTC)
+        # The route only sends on Sundays, so a manual run on another day sends nothing.
+        # !cancelled(): still runs if the weekly summary step above failed.
+        if: ${{ !cancelled() && (github.event.schedule == '0 8 * * 0' || github.event_name == 'workflow_dispatch') }}
+        run: |
+          curl -fsS -X GET ${{ env.APP_URL }}/api/cron/time-money-email \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

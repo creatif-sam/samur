@@ -191,19 +191,20 @@ export default function PushNotificationManager() {
 
   const quietEnabled = !!(preferences.quiet_start && preferences.quiet_end)
 
-  // Emails this week's summary to the signed-in user, which also proves email delivery works
-  const [sendingSummary, setSendingSummary] = useState(false)
-  const sendSummaryPreview = async () => {
-    setSendingSummary(true)
+  // Emails this week's summary (or the time and money email) to the signed-in user,
+  // which also proves email delivery works
+  const [sendingSummary, setSendingSummary] = useState<'weekly' | 'time-money' | null>(null)
+  const sendSummaryPreview = async (which: 'weekly' | 'time-money' = 'weekly') => {
+    setSendingSummary(which)
     try {
-      const res = await fetch('/api/weekly-summary/preview', { method: 'POST' })
+      const res = await fetch(which === 'weekly' ? '/api/weekly-summary/preview' : '/api/time-money-email/preview', { method: 'POST' })
       const body = await res.json().catch(() => ({}))
       if (res.ok) toast.success(tr('Sent to {to}. Check your inbox (and spam).', { to: body.to }))
       else toast.error(body.error || tr('Couldn\'t send the summary'))
     } catch {
       toast.error(tr('Couldn\'t send. Check your connection.'))
     } finally {
-      setSendingSummary(false)
+      setSendingSummary(null)
     }
   }
 
@@ -326,9 +327,19 @@ export default function PushNotificationManager() {
           {preferences.weekly_summary && (
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/30 p-3">
               <p className="text-[11px] leading-snug text-muted-foreground">{tr('See what the Sunday email looks like, sent to your own address now.')}</p>
-              <Button onClick={sendSummaryPreview} disabled={sendingSummary} variant="outline" size="sm" className="shrink-0 rounded-xl font-bold">
-                {sendingSummary ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Mail className="mr-1.5 h-3.5 w-3.5" />}
+              <Button onClick={() => sendSummaryPreview('weekly')} disabled={!!sendingSummary} variant="outline" size="sm" className="shrink-0 rounded-xl font-bold">
+                {sendingSummary === 'weekly' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Mail className="mr-1.5 h-3.5 w-3.5" />}
                 {tr('Send me this week')}
+              </Button>
+            </div>
+          )}
+
+          {preferences.time_money_email && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/30 p-3">
+              <p className="text-[11px] leading-snug text-muted-foreground">{tr('See the time & money email for last week, sent to your own address now.')}</p>
+              <Button onClick={() => sendSummaryPreview('time-money')} disabled={!!sendingSummary} variant="outline" size="sm" className="shrink-0 rounded-xl font-bold">
+                {sendingSummary === 'time-money' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Mail className="mr-1.5 h-3.5 w-3.5" />}
+                {tr('Send me last week')}
               </Button>
             </div>
           )}

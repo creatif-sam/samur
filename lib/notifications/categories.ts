@@ -14,6 +14,7 @@ export type NotificationCategoryKey =
   | 'reading_reminders'
   | 'money_alerts'
   | 'weekly_summary'
+  | 'time_money_email'
 
 export interface NotificationCategory {
   key: NotificationCategoryKey
@@ -35,6 +36,7 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   { key: 'reading_reminders', group: 'Habits', label: 'Reading & work log', description: 'Daily reading and creative work reminders', types: ['reading_reminder', 'work_log_reminder'] },
   { key: 'money_alerts', group: 'Habits', label: 'Budget, debts & monthly recap', description: 'When spending crosses your budget thresholds, when a debt is due, and a recap of your month on the 1st', types: ['budget_alert', 'money_recap', 'debt_due'] },
   { key: 'weekly_summary', group: 'Habits', label: 'Weekly summary email', description: 'Sunday email with your week at a glance', types: [] },
+  { key: 'time_money_email', group: 'Habits', label: 'Time & money email', description: 'Sunday email: where your time and money went, and what to fix', types: [] },
 ]
 
 export type NotificationPreferences = Record<NotificationCategoryKey, boolean> & {
