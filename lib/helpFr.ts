@@ -46,7 +46,7 @@ export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   // ── Notes ──
   'library.feed': { title: 'Fil', text: 'Les livres que tu partages avec ton partenaire sont sur Notre étagère, avec vos deux progressions. Les notes écrites en notant tes pages apparaissent ici ; touche un livre pour ne voir que ses notes, et aime celles qui te parlent.' },
   'notes.library': { title: 'Bibliothèque de notes', text: 'Tes carnets sont ici. Ouvre-en un pour voir ses sections et ses pages. Tes notes de lecture biblique, de journal et de prière sont rangées pour toi dans leurs propres carnets. Épingle carnets ou notes pour les garder en haut.' },
-  'notes.editor': { title: 'Écrire une note', text: 'Ta note s’enregistre toute seule. Le menu ⋯ peut l’épingler, la partager avec ton partenaire, la déplacer, transformer une liste en tâches d’agenda, ou l’exporter.' },
+  'notes.editor': { title: 'Écrire une note', text: 'Ta note s’enregistre toute seule. Le menu ⋯ peut l’épingler, la partager avec ton partenaire, la déplacer, transformer une liste ou des puces en tâches d’agenda, ou l’exporter.' },
 
   // ── Lecture ──
   'reading.page': { title: 'Bibliothèque', text: 'Lire suit tes livres et tes pages. Le fil montre les livres et les notes que tu partages avec ton partenaire. Créer enregistre des sessions de travail concentré.' },

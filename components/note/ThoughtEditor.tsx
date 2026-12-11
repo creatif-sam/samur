@@ -282,18 +282,21 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
   }
 
   // Unchecked checklist items become planner to-dos (skipping ones already there)
+  // Unticked checklist items and bullet points become planner to-dos, in note order.
+  // Each takes its own line only; nested items are visited and added on their own.
   async function sendChecklistToTodos() {
     if (!editor) return
     const items: string[] = []
-    editor.state.doc.descendants(node => {
-      if (node.type.name === 'taskItem' && !node.attrs.checked) {
-        const text = node.textContent.trim()
+    editor.state.doc.descendants((node, _pos, parent) => {
+      const bullet = node.type.name === 'listItem' && parent?.type.name === 'bulletList'
+      const task = node.type.name === 'taskItem' && !node.attrs.checked
+      if (bullet || task) {
+        const text = (node.firstChild?.textContent ?? '').trim()
         if (text) items.push(text)
-        return false
       }
       return true
     })
-    if (items.length === 0) { toast(tr('No unchecked checklist items in this note')); return }
+    if (items.length === 0) { toast(tr('No checklist items or bullet points in this note')); return }
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
     const { data: existing, error: readError } = await supabase.from('planner_todos').select('text').eq('user_id', user.id)
@@ -371,7 +374,7 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={sendChecklistToTodos} className="gap-2">
-                <ListTodo className="w-4 h-4" />{' '}{tr('Checklist → planner to-dos')}
+                <ListTodo className="w-4 h-4" />{' '}{tr('Checklist & bullets → planner to-dos')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem

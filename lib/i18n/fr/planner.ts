@@ -211,7 +211,7 @@ export const PLANNER: Record<string, string> = {
   'Note options': 'Options de la note',
   'Stop sharing with partner': 'Arrêter le partage avec mon partenaire',
   'Share with partner': 'Partager avec mon partenaire',
-  'Checklist → planner to-dos': "Liste → tâches de l'agenda",
+  'Checklist & bullets → planner to-dos': "Liste et puces → tâches de l'agenda",
   'Export PDF': 'Exporter en PDF',
   'Share as text': 'Partager en texte',
   'Title': 'Titre',

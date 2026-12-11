@@ -42,7 +42,7 @@ export const EXTRAS: Record<string, string> = {
   'Start writing…': 'Commence à écrire…',
   "Restored changes that hadn't been saved yet": 'Modifications non enregistrées restaurées',
   'Sign in to add photos': 'Connecte-toi pour ajouter des photos',
-  'No unchecked checklist items in this note': 'Aucun élément à cocher dans cette note',
+  'No checklist items or bullet points in this note': 'Aucune case à cocher ni puce dans cette note',
   'Those items are already in your to-do list': 'Ces éléments sont déjà dans ta liste de tâches',
   'Your prayer timer is running. Finish or stop it first.': "Ton minuteur de prière tourne. Termine-le ou arrête-le d'abord.",
   'Enter how many pages you read': "Indique combien de pages tu as lues",

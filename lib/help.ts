@@ -155,7 +155,7 @@ export const HELP = {
   },
   'notes.editor': {
     title: 'Writing a note',
-    text: 'Your note saves by itself. The ⋯ menu can pin it, share it with your partner, move it, turn a checklist into planner to-dos, or export it.',
+    text: 'Your note saves by itself. The ⋯ menu can pin it, share it with your partner, move it, turn a checklist or bullet points into planner to-dos, or export it.',
   },
 
   // ── Reading ──
