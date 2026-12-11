@@ -17,6 +17,7 @@ import { useTranslation } from '@/contexts/TranslationContext'
 import { MonthRecapCard, RecapBanner, markRecapSeen, recapSeen } from './MonthRecap'
 import { previousMonth } from '@/lib/money/recap'
 import { debtEntryLabel, useDebtNames } from './debtLabels'
+import { SafeToSpend } from './SafeToSpend'
 
 type Scope = 'month' | 'week' | 'all'
 
@@ -257,6 +258,7 @@ export default function MoneyLog({
   useEffect(() => {
     if (pastMonth && viewedMonth === lastMonth) { markRecapSeen(lastMonth); setRecapDismissed(true) }
   }, [pastMonth, viewedMonth, lastMonth])
+  const current = range()
   function openRecap() { stepPeriod(-1) }
   function dismissRecap() { markRecapSeen(lastMonth); setRecapDismissed(true) }
 
@@ -303,6 +305,10 @@ export default function MoneyLog({
       </div>
 
       {showBanner && <RecapBanner month={lastMonth} onOpen={openRecap} onDismiss={dismissRecap} />}
+
+      {scope !== 'all' && atCurrent && !searching && current && (
+        <SafeToSpend scope={scope} start={toLocalDateKey(current.start)} end={toLocalDateKey(current.end)} entries={entries} format={format} />
+      )}
 
       {/* Search (every period) and export */}
       <div className="flex items-center gap-2">

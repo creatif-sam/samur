@@ -267,4 +267,14 @@ export const EXTRAS: Record<string, string> = {
   'most on {name}': 'surtout en {name}',
   'within budget': 'budget respecté',
   'over budget by {amount}': 'budget dépassé de {amount}',
+  // Safe to spend today
+  'Safe to spend today': 'Dépensable aujourd’hui',
+  "Over today's share": 'Au-delà de ta part du jour',
+  '{amount} a day keeps you within budget for the {n} days left': '{amount} par jour te garde dans le budget pour les {n} jours restants',
+  'Then {amount} a day for the {n} {n:day|days} after today': 'Puis {amount} par jour pour {n:le|les} {n} {n:jour|jours} {n:suivant|suivants}',
+  'Last day of the month': 'Dernier jour du mois',
+  'Last day of the week': 'Dernier jour de la semaine',
+  "Over this month's budget by {amount}": 'Budget du mois dépassé de {amount}',
+  "Over this week's budget by {amount}": 'Budget de la semaine dépassé de {amount}',
+  'Anything more you spend adds to it.': 'Chaque dépense en plus s’y ajoute.',
 }
