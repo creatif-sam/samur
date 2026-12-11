@@ -7,7 +7,8 @@ import { monthRange } from '@/lib/money/recap'
 import { currencies } from '@/lib/currencies'
 import { formatMoney } from '@/lib/money/format'
 import type { SummaryUser } from '@/lib/weekly-summary/stats'
-import { translate, type Language, type Vars } from '@/lib/i18n'
+import type { Language } from '@/lib/i18n'
+import { emailLanguage, fmtMinutes, fmtPct, localeOf, translator, type Tr } from '@/lib/emailFormat'
 
 // The Sunday "time and money" email: where last week's hours and money went, and
 // plain, practical advice when the plan wasn't kept, nothing was planned, money
@@ -161,28 +162,6 @@ async function budgetTotal(service: Svc, userId: string, scope: 'week' | 'month'
   return total > 0 ? total : null
 }
 
-// ── Formatting, in the reader's language ────────────────────────────────────
-
-export type Tr = (text: string, vars?: Vars) => string
-
-export function translator(lang: Language): Tr {
-  return (text, vars) => translate(lang, text, vars)
-}
-
-export const localeOf = (lang: Language) => (lang === 'fr' ? 'fr-FR' : 'en-GB')
-
-// "1h 30m" in English, "1 h 30" in French
-export function fmtMinutes(mins: number, lang: Language) {
-  const m = Math.round(mins)
-  const hrs = Math.floor(m / 60)
-  const rest = m % 60
-  if (lang === 'fr') return m < 60 ? `${m} min` : rest ? `${hrs} h ${String(rest).padStart(2, '0')}` : `${hrs} h`
-  return m < 60 ? `${m}m` : rest ? `${hrs}h ${rest}m` : `${hrs}h`
-}
-
-// "49%" in English, "49 %" in French
-export const fmtPct = (n: number, lang: Language) => (lang === 'fr' ? `${n} %` : `${n}%`)
-
 // ── Advice: honest and practical, one action each ──────────────────────────
 
 export function buildAdvice(d: Omit<TimeMoneyData, 'advice'>, money: (n: number) => string, tr: Tr): Advice[] {
@@ -320,7 +299,7 @@ export function buildAdvice(d: Omit<TimeMoneyData, 'advice'>, money: (n: number)
 // ── Collect ─────────────────────────────────────────────────────────────────
 
 export async function collectTimeMoney(service: Svc, user: SummaryUser, now = new Date()): Promise<TimeMoneyData> {
-  const language: Language = user.user_metadata?.language === 'fr' ? 'fr' : 'en'
+  const language = emailLanguage(user.user_metadata)
   const tr = translator(language)
   const timeZone = user.user_metadata?.timezone as string | undefined
   const today = zonedNow(timeZone, now).dateKey

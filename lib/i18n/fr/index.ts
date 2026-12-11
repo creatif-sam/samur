@@ -12,7 +12,7 @@ import { LIBRARY } from '@/lib/i18n/fr/library'
 import { EXTRAS } from '@/lib/i18n/fr/extras'
 import { BOOKING } from '@/lib/i18n/fr/booking'
 import { DEBTS } from '@/lib/i18n/fr/debts'
-import { TIME_MONEY } from '@/lib/i18n/fr/timeMoney'
+import { EMAILS } from '@/lib/i18n/fr/emails'
 
 export const FR: Record<string, string> = {
   ...COMMON,
@@ -25,5 +25,5 @@ export const FR: Record<string, string> = {
   ...EXTRAS,
   ...BOOKING,
   ...DEBTS,
-  ...TIME_MONEY,
+  ...EMAILS,
 }

@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { addDays, daysBetween, zonedDayRange, zonedNow } from '@/lib/dates'
 import { fetchRecurringRows } from '@/lib/planner/queries'
 import { expandDays, type PlannerDayRow } from '@/lib/planner/tasks'
+import type { Language } from '@/lib/i18n'
+import { emailLanguage } from '@/lib/emailFormat'
 
 // Each added query is optional: if a table or column is missing (a migration not run yet)
 // it counts as nothing, and the rest of the email is still sent.
@@ -37,6 +39,7 @@ export interface GoalLine { title: string; due: string; progress: number }
 
 export interface WeeklyData {
   displayName: string
+  language: Language
   weekStart: string
   weekEnd: string
   days: string[]
@@ -143,6 +146,7 @@ export async function collectWeeklyData(service: SupabaseClient, user: SummaryUs
 
   return {
     displayName: name,
+    language: emailLanguage(user.user_metadata),
     weekStart,
     weekEnd,
     days: Array.from({ length: daysBetween(weekStart, weekEnd) + 1 }, (_, i) => addDays(weekStart, i)),

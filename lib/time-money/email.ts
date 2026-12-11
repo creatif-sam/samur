@@ -1,7 +1,8 @@
 import { parseDateKey } from '@/lib/dates'
 import { formatMoney } from '@/lib/money/format'
 import { escapeHtml } from '@/lib/weekly-summary/email'
-import { fmtMinutes, fmtPct, localeOf, translator, type Advice, type TimeMoneyData, type Tr } from './stats'
+import { fmtMinutes, fmtPct, localeOf, translator, type Tr } from '@/lib/emailFormat'
+import type { Advice, TimeMoneyData } from './stats'
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 const SERIF = "Georgia,'Times New Roman',serif"
