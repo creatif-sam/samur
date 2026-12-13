@@ -82,7 +82,7 @@ const PrivacyPolicy = () => {
             </div>
             <div className="p-4 border border-gray-100 rounded-lg shadow-sm">
               <span className="font-bold text-purple-700 block mb-1">Emails</span>
-              Sending your weekly summary, booking confirmations and cancellations to you and to the people who book you, and the waitlist emails to people who join the app waitlist.
+              Sending your Sunday emails (the weekly summary, and the time and money email showing where your time and money went that week, built from your planner, roles, work hours, prayer time, money entries and budgets), booking confirmations and cancellations to you and to the people who book you, and the waitlist emails to people who join the app waitlist. You can turn off either Sunday email in your notification settings on the web.
             </div>
             <div className="p-4 border border-gray-100 rounded-lg shadow-sm">
               <span className="font-bold text-purple-700 block mb-1">Pages You Publish</span>
@@ -193,7 +193,7 @@ const PrivacyPolicy = () => {
             <li><strong>Supabase</strong> — our database, authentication, and file storage provider. Your account and content data are stored on Supabase's infrastructure under their security practices.</li>
             <li><strong>Vercel</strong> — hosts and serves the Mastery web app and API.</li>
             <li><strong>Expo Push Service</strong> (with Google Firebase Cloud Messaging on Android and Apple Push Notification service on iPhone) — delivers push notifications to the mobile app; it receives only the push token and notification content, not your account credentials.</li>
-            <li><strong>Resend</strong> — sends our emails (your weekly summary, booking emails to you and to the people who book you, and waitlist emails); it receives the recipient's address and the email's content.</li>
+            <li><strong>Resend</strong> — sends our emails (your weekly summary and time and money email, booking emails to you and to the people who book you, and waitlist emails); it receives the recipient's address and the email's content, which for the time and money email includes the titles and amounts of your money entries.</li>
             <li><strong>Bible text services</strong> (getBible and bible-api.com) — supply Bible chapters when you read; they receive which chapter is requested, not your account details.</li>
             <li><strong>Speech recognition (mobile app)</strong> — when you tap the microphone to dictate, your speech is turned into text by your phone's speech service (Google on Android, Apple on iOS) under their privacy terms.</li>
             <li><strong>Your accountability partner</strong> — sees only what you share with them: shared goals and posts, prayer requests you mark shared (and when you prayed for theirs), books you share and their reading notes, the events you share in your week, and your check-ins and prayer streaks.</li>
