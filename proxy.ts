@@ -23,8 +23,8 @@ export const config = {
      * - sw.js: Service Worker
      * - _next/static & _next/image: Next.js internals
      * - favicon.ico & images: static assets
-     * - privacy & terms: public pages
+     * - privacy, terms & waitlist: public pages
      */
-    "/((?!api|card|book/|privacy|terms|manifest\\.json|sw\\.js|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api|card|book/|privacy|terms|waitlist|manifest\\.json|sw\\.js|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
