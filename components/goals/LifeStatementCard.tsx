@@ -3,7 +3,7 @@
 import { useTranslation } from '@/contexts/TranslationContext'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Compass, Mountain, Pencil, Plus } from 'lucide-react'
+import { ChevronDown, ChevronUp, Compass, Mountain, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { HelpTip } from '@/components/ui/help-tip'
@@ -28,6 +28,8 @@ export default function LifeStatementCard({ variant, seed }: Props) {
   const [ready, setReady] = useState(seed?.ready ?? true)
   const [editing, setEditing] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  // On Goals & Roles the statement folds to one line, so the page starts with your goals
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     if (seed) return
@@ -86,6 +88,27 @@ export default function LifeStatementCard({ variant, seed }: Props) {
     )
   }
 
+  if (!home && !open) {
+    const lead = life.mission ? { label: 'Mission', text: life.mission } : { label: 'Vision', text: life.vision }
+    return (
+      <div>
+        <button
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          className="flex min-h-11 w-full items-center gap-3 rounded-2xl border border-border/60 bg-card px-4 py-2.5 text-left shadow-sm transition hover:bg-muted/50 active:scale-[0.99]"
+        >
+          <Compass className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
+          <span className="min-w-0 flex-1 truncate text-sm">
+            <span className="font-bold text-violet-700 dark:text-violet-300">{tr(lead.label)}</span>
+            <span className="text-muted-foreground"> · {lead.text}</span>
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
+        {editor}
+      </div>
+    )
+  }
+
   return (
     <div className={home ? 'mx-4 mt-4' : ''}>
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 p-5 text-white shadow-lg shadow-indigo-950/20">
@@ -96,9 +119,16 @@ export default function LifeStatementCard({ variant, seed }: Props) {
               <span className="text-[10px] font-black uppercase tracking-widest text-white/60">{tr('Life mission & vision')}</span>
               {!home && <HelpTip topic="goals.life" align="left" tone="onDark" className="-my-1" />}
             </div>
-            <button onClick={() => setEditing(true)} aria-label={tr('Edit life mission and vision')} className="-m-1 grid h-8 w-8 place-items-center rounded-full text-white/70 hover:bg-white/10">
-              <Pencil className="h-4 w-4" />
-            </button>
+            <div className="-m-1 flex items-center">
+              <button onClick={() => setEditing(true)} aria-label={tr('Edit life mission and vision')} className="grid h-8 w-8 place-items-center rounded-full text-white/70 hover:bg-white/10">
+                <Pencil className="h-4 w-4" />
+              </button>
+              {!home && (
+                <button onClick={() => setOpen(false)} aria-label={tr('Show less')} className="grid h-8 w-8 place-items-center rounded-full text-white/70 hover:bg-white/10">
+                  <ChevronUp className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div

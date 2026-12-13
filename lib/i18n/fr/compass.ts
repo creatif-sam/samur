@@ -180,6 +180,8 @@ export const COMPASS: Record<string, string> = {
   'A linked goal moves its vision forward.': 'Un objectif lié fait avancer sa vision.',
   'Category': 'Catégorie',
   'Categories': 'Catégories',
+  '{r} {r:role|roles} · {c} {c:category|categories}': '{r} {r:rôle|rôles} · {c} {c:catégorie|catégories}',
+  'See all {n}': 'Tout voir ({n})',
   '🎯 General': '🎯 Général',
   'Add new category': 'Ajouter une catégorie',
   'Category name': 'Nom de la catégorie',

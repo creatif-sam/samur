@@ -6,7 +6,7 @@ import { HelpTip } from '@/components/ui/help-tip'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, Ban, CalendarClock, ChevronRight, PartyPopper, Users } from 'lucide-react'
+import { AlertTriangle, Ban, CalendarClock, ChevronDown, ChevronRight, PartyPopper, Users } from 'lucide-react'
 import type { Goal } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import type { HelpTopic } from '@/lib/help'
@@ -35,6 +35,7 @@ interface Props {
   roleCategories: RoleCategory[]
   rolesReady: boolean        // false until the roles database update is run
   userId: string | null
+  focusRole: string          // 'all', a role id, or 'unassigned', the same filter as the rest of the page
   onOpenRoles: () => void
 }
 
@@ -54,16 +55,12 @@ function Ring({ pct, size = 104 }: { pct: number; size?: number }) {
   )
 }
 
-function SectionTitle({ eyebrow, title, right, help }: { eyebrow: string; title: string; right?: React.ReactNode; help?: HelpTopic }) {
-  const { tr } = useTranslation()
+function SectionTitle({ title, right, help }: { title: string; right?: React.ReactNode; help?: HelpTopic }) {
   return (
-    <div className="flex items-end justify-between gap-3 mb-4">
-      <div>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{tr(eyebrow)}</p>
-        <div className="flex items-center gap-0.5">
-          <h3 className="text-base font-black tracking-tight">{tr(title)}</h3>
-          {help && <HelpTip topic={help} align="left" className="-my-1" />}
-        </div>
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-0.5">
+        <h3 className="text-[17px] font-extrabold tracking-tight">{title}</h3>
+        {help && <HelpTip topic={help} align="left" className="-my-1" />}
       </div>
       {right}
     </div>
@@ -72,9 +69,12 @@ function SectionTitle({ eyebrow, title, right, help }: { eyebrow: string; title:
 
 const card = 'rounded-3xl bg-card border border-border/60 shadow-sm p-5'
 
-export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesReady, userId, onOpenRoles }: Props) {
+export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesReady, userId, focusRole, onOpenRoles }: Props) {
   const { tr } = useTranslation()
   const [scope, setScope] = useState<Scope>('month')
+  const [showAllAttention, setShowAllAttention] = useState(false)
+  // Category folds in Your roles; the first one starts open
+  const [openCats, setOpenCats] = useState<Record<string, boolean>>({})
   // Only ever rendered on the client after goals load, so reading the clock here is safe
   const [todayKey] = useState<string | null>(() => toLocalDateKey(new Date()))
 
@@ -190,36 +190,41 @@ export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesRea
     [allGoals, userId, roleById],
   )
 
-  const overdueCount = attention.filter(a => a.kind === 'overdue').length
-  const headline =
-    total === 0 ? tr('No goals yet. Set your first one in the Goals tab.')
-      : counts.done === total ? tr('Every goal is done. Time to dream bigger.')
-        : overdueCount > 0 ? tr('{n} overdue. A small step today counts.', { n: overdueCount })
-          : counts.doing > 0 ? tr('{n} {n:goal|goals} in motion. Keep going.', { n: counts.doing })
-            : tr('Pick one goal and start moving.')
+  // Your roles follows the focus role, so every number on the page agrees
+  const shownGroups = focusRole === 'all'
+    ? roleGroups
+    : focusRole === 'unassigned'
+      ? []
+      : roleGroups.map(g => ({ ...g, roles: g.roles.filter(r => r.role.id === focusRole) })).filter(g => g.roles.length > 0)
+  const showUnassigned = unassignedCount > 0 && (focusRole === 'all' || focusRole === 'unassigned')
+  const shownAttention = showAllAttention ? attention : attention.slice(0, 3)
 
   return (
-    <div className="space-y-5">
-      {/* ── Hero ── */}
+    <div className="space-y-4">
+      {/* ── 1. Summary ── */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-purple-700 to-indigo-800 p-5 text-white shadow-xl shadow-violet-500/20">
         <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
         <div className="relative flex items-center gap-5">
           <div className="relative">
-            <Ring pct={avgProgress} />
+            <Ring pct={avgProgress} size={96} />
             <div className="absolute inset-0 grid place-items-center">
               <div className="text-center leading-none">
                 <p className="text-2xl font-black">{avgProgress}%</p>
-                <p className="text-[9px] font-bold uppercase tracking-wider text-white/70 mt-1">{tr('avg progress')}</p>
+                <p className="mt-1 text-[10px] font-semibold text-white/85">{tr('avg progress')}</p>
               </div>
             </div>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-white/70">{tr('Overall')}</p>
             <p className="text-3xl font-black leading-tight">
-              {counts.done}<span className="text-white/60 text-xl"> / {total}</span>
+              {counts.done}<span className="text-xl text-white/60"> / {total}</span>
             </p>
-            <p className="text-xs font-semibold text-white/80">{tr('goals completed')}</p>
-            <p className="mt-2 text-xs text-white/90 leading-snug">{headline}</p>
+            <p className="text-sm font-semibold text-white/90">{tr('goals completed')}</p>
+            {rolesReady && roles.length > 0 && (
+              <p className="mt-2 inline-flex rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold">
+                {tr('{r} {r:role|roles} · {c} {c:category|categories}', { r: roles.length, c: roleCategories.length })}
+              </p>
+            )}
+            {total === 0 && <p className="mt-2 text-xs leading-snug text-white/90">{tr('No goals yet. Set your first one in the Goals tab.')}</p>}
           </div>
         </div>
 
@@ -234,8 +239,8 @@ export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesRea
               {STATUS.map(s => (
                 <div key={s.key} className="text-center">
                   <p className="text-lg font-black leading-none">{counts[s.key]}</p>
-                  <p className="mt-1 flex items-center justify-center gap-1 text-[9px] font-bold uppercase tracking-wide text-white/75">
-                    <span className={cn('h-1.5 w-1.5 rounded-full', s.dot)} />
+                  <p className="mt-1 text-[11px] font-semibold leading-tight text-white/90">
+                    <span className={cn('mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle', s.dot)} />
                     {tr(s.label)}
                   </p>
                 </div>
@@ -245,14 +250,13 @@ export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesRea
         )}
       </section>
 
-      {/* ── Needs attention ── */}
+      {/* ── 2. Needs attention: the top three, the rest on request ── */}
       {total > 0 && (
         <section className={card}>
           <SectionTitle
-            eyebrow={tr('Focus')}
             title={tr('Needs attention')}
             help="goals.attention"
-            right={attention.length > 0 && <span className="rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-black text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">{attention.length}</span>}
+            right={attention.length > 0 && <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-black text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">{attention.length}</span>}
           />
           {attention.length === 0 ? (
             <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-500/10">
@@ -261,7 +265,7 @@ export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesRea
             </div>
           ) : (
             <ul className="-mx-2">
-              {attention.slice(0, 6).map(({ goal, kind, note }) => {
+              {shownAttention.map(({ goal, kind, note }) => {
                 const Icon = kind === 'overdue' ? AlertTriangle : kind === 'blocked' ? Ban : CalendarClock
                 const tone = kind === 'overdue'
                   ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
@@ -275,8 +279,8 @@ export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesRea
                         <Icon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-bold">{tr(goal.title)}</span>
-                        <span className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                        <span className="block truncate text-[15px] font-bold">{tr(goal.title)}</span>
+                        <span className="flex items-center gap-2 text-xs text-muted-foreground">
                           <span className="font-semibold">{note}</span>
                           {(goal.progress ?? 0) > 0 && <span>· {goal.progress}%</span>}
                         </span>
@@ -288,163 +292,171 @@ export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesRea
               })}
             </ul>
           )}
-          {attention.length > 6 && <p className="mt-2 text-center text-[11px] font-semibold text-muted-foreground">{tr('+{value} more in the Goals tab', { value: attention.length - 6 })}</p>}
+          {attention.length > 3 && (
+            <button
+              onClick={() => setShowAllAttention(v => !v)}
+              className="mx-auto mt-1 block rounded-xl px-3 py-2 text-sm font-bold text-violet-600 hover:bg-muted/60 dark:text-violet-400"
+            >
+              {showAllAttention ? tr('Show less') : tr('See all {n}', { n: attention.length })}
+            </button>
+          )}
         </section>
       )}
 
-      {/* ── Period scope ── */}
-      <div className="flex gap-1 rounded-2xl bg-muted/50 p-1">
-        {(['week', 'month', 'quarter', 'year'] as const).map(s => (
-          <button
-            key={s}
-            onClick={() => setScope(s)}
-            className={cn(
-              'flex-1 rounded-xl py-2 text-[11px] font-bold transition-all',
-              scope === s ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {tr(SCOPE_TAB[s])}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {/* ── Momentum ── */}
-        <section className={card}>
-          <SectionTitle eyebrow={tr(SCOPE_LABEL[scope])} title={tr('Momentum')} help="goals.momentum" />
-          <div className="mb-4 grid grid-cols-3 gap-2">
-            {[
-              { label: 'Due', value: scoped.length },
-              { label: 'Done', value: scopedDone },
-              { label: 'Rate', value: `${scopedRate}%` },
-            ].map(s => (
-              <div key={s.label} className="rounded-2xl bg-muted/50 px-3 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{tr(s.label)}</p>
-                <p className="text-xl font-black leading-tight">{s.value}</p>
-              </div>
-            ))}
-          </div>
-          {scoped.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">{tr('No goals due {toLowerCase}.', { toLowerCase: tr(SCOPE_LABEL[scope]).toLowerCase() })}</p>
-          ) : (
-            <>
-              <div className="h-44">
+      {/* ── 3. This period: momentum and the split by role in one card ── */}
+      <section className={card}>
+        <SectionTitle title={tr(SCOPE_LABEL[scope])} help="goals.momentum" />
+        <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1">
+          {(['week', 'month', 'quarter', 'year'] as const).map(s => (
+            <button
+              key={s}
+              onClick={() => setScope(s)}
+              aria-pressed={scope === s}
+              className={cn(
+                'rounded-lg py-2 text-[13px] font-semibold transition-all',
+                scope === s ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {tr(SCOPE_TAB[s])}
+            </button>
+          ))}
+        </div>
+        <div className="mb-4 grid grid-cols-3 gap-2">
+          {[
+            { label: 'Due', value: scoped.length },
+            { label: 'Done', value: scopedDone },
+            { label: 'Rate', value: `${scopedRate}%` },
+          ].map(s => (
+            <div key={s.label} className="rounded-2xl bg-muted/50 px-3 py-2.5">
+              <p className="text-xs font-semibold text-muted-foreground">{tr(s.label)}</p>
+              <p className="text-xl font-black leading-tight">{s.value}</p>
+            </div>
+          ))}
+        </div>
+        {scoped.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">{tr('No goals due {toLowerCase}.', { toLowerCase: tr(SCOPE_LABEL[scope]).toLowerCase() })}</p>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2 md:gap-8">
+            <div>
+              <div className="h-40">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 4, right: 0, bottom: 0, left: -28 }} barCategoryGap="25%">
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.6 }} interval={0} />
-                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }} />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'currentColor', opacity: 0.7 }} interval={0} />
+                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'currentColor', opacity: 0.6 }} />
                     <Tooltip
                       cursor={{ fill: 'rgba(124,58,237,0.08)' }}
                       contentStyle={{ borderRadius: 12, border: '1px solid rgba(127,127,127,0.2)', fontSize: 12, background: 'hsl(var(--background))', color: 'hsl(var(--foreground))' }}
                     />
-                    <Bar dataKey="done" name="Done" stackId="a" fill="#10b981" />
-                    <Bar dataKey="open" name="Open" stackId="a" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="done" name={tr('Done')} stackId="a" fill="#10b981" />
+                    <Bar dataKey="open" name={tr('Open')} stackId="a" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-2 flex justify-center gap-4 text-[11px] font-semibold text-muted-foreground">
+              <div className="mt-2 flex justify-center gap-4 text-xs font-semibold text-muted-foreground">
                 <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" />{tr('Done')}</span>
                 <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-500" />{tr('Open')}</span>
               </div>
-            </>
-          )}
-        </section>
+            </div>
 
-        {/* ── By role ── */}
-        <section className={card}>
-          <SectionTitle eyebrow={tr(SCOPE_LABEL[scope])} title={tr('By role')} help="goals.byRole" />
-          {roleRows.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">{tr('No goals due {toLowerCase}.', { toLowerCase: tr(SCOPE_LABEL[scope]).toLowerCase() })}</p>
-          ) : (
-            <ul className="space-y-3.5">
-              {roleRows.map(r => (
-                <li key={r.key}>
-                  <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
-                    <span className="flex min-w-0 items-center gap-2 font-bold">
-                      <span>{r.emoji}</span>
-                      <span className={cn('truncate', !roleById[r.key] && 'text-muted-foreground')}>{tr(r.name)}</span>
-                    </span>
-                    <span className="shrink-0 text-xs font-semibold text-muted-foreground">{tr('{done}/{total} done', { done: r.done, total: r.total })}</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                    <div className="relative h-full rounded-full" style={{ width: `${(r.total / maxRole) * 100}%`, backgroundColor: `${r.color}40` }}>
-                      <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(r.done / r.total) * 100}%`, backgroundColor: r.color }} />
+            <div className="border-t border-border/60 pt-4 md:border-l md:border-t-0 md:pl-8 md:pt-0">
+              <div className="mb-3 flex items-center gap-0.5">
+                <p className="text-sm font-bold text-muted-foreground">{tr('By role')}</p>
+                <HelpTip topic="goals.byRole" align="left" className="-my-1" />
+              </div>
+              <ul className="space-y-3.5">
+                {roleRows.map(r => (
+                  <li key={r.key}>
+                    <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+                      <span className="flex min-w-0 items-center gap-2 font-bold">
+                        <span>{r.emoji}</span>
+                        <span className={cn('truncate', !roleById[r.key] && 'text-muted-foreground')}>{tr(r.name)}</span>
+                      </span>
+                      <span className="shrink-0 text-xs font-semibold text-muted-foreground">{tr('{done}/{total} done', { done: r.done, total: r.total })}</span>
                     </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div className="relative h-full rounded-full" style={{ width: `${(r.total / maxRole) * 100}%`, backgroundColor: `${r.color}40` }}>
+                        <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(r.done / r.total) * 100}%`, backgroundColor: r.color }} />
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </section>
 
-      {/* ── Your roles: every role's goals and progress, so a neglected role shows ── */}
+      {/* ── 4. Your roles: every role's goals and progress, so a neglected role shows ── */}
       {rolesReady && (
         <section className={card}>
           <SectionTitle
-            eyebrow={tr('Begin with the end in mind')}
             title={tr('Your roles')}
             help="goals.overviewRoles"
             right={roles.length > 0 && (
-              <button onClick={onOpenRoles} className="flex items-center gap-0.5 text-xs font-bold text-violet-600 dark:text-violet-400">
-                {tr('See all')}{' '}<ChevronRight className="h-3.5 w-3.5" />
+              <button onClick={onOpenRoles} className="flex items-center gap-0.5 rounded-lg px-1 py-1 text-sm font-bold text-violet-600 dark:text-violet-400">
+                {tr('See all')}{' '}<ChevronRight className="h-4 w-4" />
               </button>
             )}
           />
-          {/* How many roles you live in and how many categories hold them */}
-          <div className="mb-4 grid grid-cols-2 gap-2">
-            {[
-              { label: 'Roles', value: roles.length },
-              { label: 'Categories', value: roleCategories.length },
-            ].map(s => (
-              <div key={s.label} className="rounded-2xl bg-muted/50 px-3 py-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{tr(s.label)}</p>
-                <p className="text-xl font-black leading-tight">{s.value}</p>
-              </div>
-            ))}
-          </div>
           {roles.length === 0 ? (
             <button onClick={onOpenRoles} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-border p-4 text-left transition hover:bg-muted/50">
               <Users className="h-5 w-5 shrink-0 text-violet-500" />
               <span className="text-sm font-semibold text-muted-foreground">{tr('Start with the roles you live in')}</span>
             </button>
           ) : (
-            <div className="space-y-5">
-              {roleGroups.map(group => (
-                <div key={group.category?.id ?? 'other'}>
-                  <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                    {group.category ? `${group.category.emoji ?? ''} ${tr(group.category.name)}` : tr('Other roles')}
-                  </p>
-                  <ul className="space-y-3">
-                    {group.roles.map(({ role, count, done, progress }) => (
-                      <li key={role.id}>
-                        <button onClick={onOpenRoles} className="flex w-full items-center gap-3 text-left">
-                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl text-lg" style={{ backgroundColor: `${role.color}22` }}>
-                            {role.emoji || '🎯'}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center justify-between gap-2">
-                              <span className="truncate text-sm font-bold">{tr(role.name)}</span>
-                              {progress !== null && <span className="shrink-0 text-sm font-black">{progress}%</span>}
-                            </span>
-                            <span className="mt-1.5 block h-2 w-full overflow-hidden rounded-full bg-muted">
-                              <span className="block h-full rounded-full transition-all duration-700" style={{ width: `${progress ?? 0}%`, backgroundColor: role.color }} />
-                            </span>
-                            <span className={cn('mt-1 block text-[11px]', count ? 'text-muted-foreground' : 'font-semibold text-amber-600 dark:text-amber-400')}>
-                              {count ? tr('{count} {count:goal|goals} · {done} done', { count, done }) : tr('No goals yet')}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+            <div className="divide-y divide-border/60">
+              {shownGroups.map((group, i) => {
+                const key = group.category?.id ?? 'other'
+                // A single focused role is always shown open
+                const isOpen = shownGroups.length === 1 || (openCats[key] ?? i === 0)
+                return (
+                  <div key={key} className="py-1 first:pt-0">
+                    <button
+                      onClick={() => setOpenCats(o => ({ ...o, [key]: !isOpen }))}
+                      aria-expanded={isOpen}
+                      className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
+                    >
+                      <span className="text-[13px] font-extrabold tracking-wide text-foreground/80">
+                        {group.category ? `${group.category.emoji ?? ''} ${tr(group.category.name)}`.trim() : tr('Other roles')}
+                        <span className="font-semibold text-muted-foreground"> · {tr('{value} {value:role|roles}', { value: group.roles.length })}</span>
+                      </span>
+                      <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
+                    </button>
+                    {isOpen && (
+                      <ul className="space-y-3 pb-3 pt-1">
+                        {group.roles.map(({ role, count, done, progress }) => (
+                          <li key={role.id}>
+                            <button onClick={onOpenRoles} className="flex w-full items-center gap-3 text-left">
+                              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl text-lg" style={{ backgroundColor: `${role.color}22` }}>
+                                {role.emoji || '🎯'}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center justify-between gap-2">
+                                  <span className="truncate text-[15px] font-bold">{tr(role.name)}</span>
+                                  {progress !== null && <span className="shrink-0 text-sm font-black">{progress}%</span>}
+                                </span>
+                                <span className="mt-1.5 block h-2 w-full overflow-hidden rounded-full bg-muted">
+                                  <span className="block h-full rounded-full transition-all duration-700" style={{ width: `${progress ?? 0}%`, backgroundColor: role.color }} />
+                                </span>
+                                <span className={cn('mt-1 block text-xs', count ? 'text-muted-foreground' : 'font-semibold text-amber-600 dark:text-amber-400')}>
+                                  {count ? tr('{count} {count:goal|goals} · {done} done', { count, done }) : tr('No goals yet')}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )
+              })}
+              {showUnassigned && (
+                <div className={shownGroups.length > 0 ? 'pt-3' : ''}>
+                  <button onClick={onOpenRoles} className="flex w-full items-center justify-between rounded-2xl bg-muted/50 px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground">
+                    <span>{tr('{n} {n:goal|goals} without a role yet', { n: unassignedCount })}</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
                 </div>
-              ))}
-              {unassignedCount > 0 && (
-                <button onClick={onOpenRoles} className="flex w-full items-center justify-between rounded-2xl bg-muted/50 px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground">
-                  <span>{tr('{n} {n:goal|goals} without a role yet', { n: unassignedCount })}</span>
-                  <ChevronRight className="h-4 w-4" />
-                </button>
               )}
             </div>
           )}

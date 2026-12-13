@@ -6,14 +6,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Goal } from '@/lib/types'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Plus,
   Target,
-  LayoutDashboard,
-  Sparkles,
   Users,
-  CalendarCheck,
 } from 'lucide-react'
 import { NewGoalForm, GoalCategory } from '@/components/goals/NewGoalForm'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -42,6 +38,8 @@ export interface Vision {
 // Goals, organised Covey's way: Roles (each with a mission and vision) → Goals,
 // with a weekly plan of big rocks per role. Your overall life mission and vision
 // sit above everything, and older visions are kept under the Roles tab.
+const TAB_LABEL = { overview: 'Overview', roles: 'Roles', goals: 'Goals', week: 'Week' } as const
+
 export default function GoalsPage() {
   const { tr } = useTranslation()
   const supabase = createClient()
@@ -149,69 +147,49 @@ export default function GoalsPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-8">
-      <header className="flex flex-col gap-4">
-        <div className="text-center sm:text-left">
-          <div className="flex items-center justify-center gap-1 sm:justify-start">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tighter uppercase">
-              {tr('Goals & Roles')}
-            </h1>
-            <HelpTip topic="goals.page" align="left" />
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            {tr('"Write the vision and make it plain." Habakkuk 2:2')}
-          </p>
-        </div>
-
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
+      <header className="flex items-center gap-1">
+        <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{tr('Goals & Roles')}</h1>
+        <HelpTip topic="goals.page" align="left" />
       </header>
 
-      {/* Your overall mission and vision: optional, above every role */}
+      {/* Your overall mission and vision: folded to one line here, tap to read or edit */}
       <LifeStatementCard variant="goals" />
 
-      {rolesReady && activeRoles.length > 0 && (
-        <div className="flex flex-col gap-3 bg-secondary/20 p-4 rounded-xl border border-dashed border-primary/20">
-          <div className="flex justify-center sm:justify-start items-center gap-2 text-primary font-bold text-[10px] uppercase">
-            <Sparkles className="w-4 h-4" />
-            {tr('Focus role')}
-            <HelpTip topic="goals.focus" align="left" className="-my-1" />
-          </div>
-
-          <Select value={focusRole} onValueChange={setFocusRole}>
-            <SelectTrigger className="w-full h-10 font-bold">
-              <SelectValue placeholder={tr('All roles')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{tr('All roles')}</SelectItem>
-              {focusGroups.map(g => g.roles.map(r => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.emoji} {tr(r.name)}
-                </SelectItem>
-              )))}
-              <SelectItem value="unassigned">{tr('Unassigned goals')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-        <TabsList className="grid grid-cols-4 h-14">
-          <TabsTrigger value="overview" className="flex flex-col items-center gap-0.5 text-[9px] font-bold uppercase py-1">
-            <LayoutDashboard className="w-4 h-4" />
-            {tr('Overview')}
-          </TabsTrigger>
-          <TabsTrigger value="roles" className="flex flex-col items-center gap-0.5 text-[9px] font-bold uppercase py-1">
-            <Users className="w-4 h-4" />
-            {tr('Roles')}
-          </TabsTrigger>
-          <TabsTrigger value="goals" className="flex flex-col items-center gap-0.5 text-[9px] font-bold uppercase py-1">
-            <Target className="w-4 h-4" />
-            {tr('Goals')}
-          </TabsTrigger>
-          <TabsTrigger value="week" className="flex flex-col items-center gap-0.5 text-[9px] font-bold uppercase py-1">
-            <CalendarCheck className="w-4 h-4" />
-            {tr('Week')}
-          </TabsTrigger>
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+        <TabsList className="grid grid-cols-4 h-12">
+          {(['overview', 'roles', 'goals', 'week'] as const).map(value => (
+            <TabsTrigger key={value} value={value} className="h-full text-[13px] font-semibold">
+              {tr(TAB_LABEL[value])}
+            </TabsTrigger>
+          ))}
         </TabsList>
+
+        {/* Focus role: one tap filters the Overview and the Goals tab */}
+        {rolesReady && activeRoles.length > 0 && (tab === 'overview' || tab === 'goals') && (
+          <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none]">
+            {[
+              { id: 'all', label: tr('All roles') },
+              ...focusGroups.flatMap(g => g.roles.map(r => ({ id: r.id, label: `${r.emoji ?? ''} ${tr(r.name)}`.trim() }))),
+              { id: 'unassigned', label: tr('No role') },
+            ].map(c => (
+              <button
+                key={c.id}
+                onClick={() => setFocusRole(c.id)}
+                aria-pressed={focusRole === c.id}
+                className={cn(
+                  'h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition',
+                  focusRole === c.id
+                    ? 'border-violet-600 bg-violet-600 text-white'
+                    : 'border-border bg-card text-foreground/80 hover:bg-muted',
+                )}
+              >
+                {c.label}
+              </button>
+            ))}
+            <HelpTip topic="goals.focus" align="right" className="shrink-0" />
+          </div>
+        )}
 
         <TabsContent value="overview" className="space-y-6">
           <GoalsOverview
@@ -221,6 +199,7 @@ export default function GoalsPage() {
             roleCategories={roleCategories}
             rolesReady={rolesReady}
             userId={currentUserId}
+            focusRole={focusRole}
             onOpenRoles={() => setTab('roles')}
           />
         </TabsContent>
