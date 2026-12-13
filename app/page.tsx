@@ -3,56 +3,53 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
+import {
+  Apple,
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  Globe,
+  Smartphone,
+  Target,
+  TrendingUp,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { Button } from '@/components/ui/button';
-import { motion, AnimatePresence } from 'framer-motion';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { LanguageSwitcher, Language } from '@/components/language-switcher';
 import { translations } from '@/lib/translations';
+import { launchDate } from '@/lib/waitlist';
 import SplashLoader from '@/components/SplashLoader';
-import { 
-  Target, 
-  Calendar, 
-  Heart, 
-  Brain, 
-  TrendingUp, 
-  Users, 
-  Sparkles,
-  CheckCircle2,
-  Smartphone,
-  Monitor,
-  Apple,
-  ChevronRight
-} from 'lucide-react';
+import { PhoneMockups } from '@/components/landing/PhoneMockups';
 
-const container = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1
-    }
-  }
+// The public home page. Signed-in people go straight to the app. Everyone else
+// learns what Mastery is (with the app shown on two phones), that the web app
+// works today, and that the Android and iPhone apps launch on the waitlist date.
+
+const featureIcons = [Target, CalendarDays, BookOpen, Users, Wallet, TrendingUp];
+
+const reveal = {
+  initial: { opacity: 0, y: 16 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: '-60px' },
+  transition: { duration: 0.5, ease: 'easeOut' as const },
 };
 
-const item = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0 }
-};
+const primaryButton = 'inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full bg-violet-600 px-7 py-3.5 text-base font-semibold text-white shadow-sm transition-colors hover:bg-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2';
+const secondaryButton = 'inline-flex whitespace-nowrap items-center justify-center gap-2 rounded-full border border-black/10 dark:border-white/15 bg-background px-7 py-3.5 text-base font-semibold text-foreground transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2';
 
 export default function Home() {
   const router = useRouter();
-  const [bibleVerse, setBibleVerse] = useState<string>('');
-  const [loading, setLoading] = useState(true);
+  const [verse, setVerse] = useState('');
   const [authChecked, setAuthChecked] = useState(false);
   const [language, setLanguage] = useState<Language>('en');
 
   // Load language preference from localStorage
   useEffect(() => {
     const savedLang = localStorage.getItem('language') as Language;
-    if (savedLang && (savedLang === 'en' || savedLang === 'fr')) {
-      setLanguage(savedLang);
-    }
+    if (savedLang === 'en' || savedLang === 'fr') setLanguage(savedLang);
   }, []);
 
   const handleLanguageChange = (lang: Language) => {
@@ -60,21 +57,11 @@ export default function Home() {
     localStorage.setItem('language', lang);
   };
 
-  const t = translations[language];
-
   useEffect(() => {
-    const fetchBibleVerse = async () => {
-      try {
-        const response = await fetch('https://beta.ourmanna.com/api/v1/get/?format=text');
-        const verse = await response.text();
-        setBibleVerse(verse);
-      } catch (error) {
-        console.error('Failed to fetch Scripture:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchBibleVerse();
+    fetch('https://beta.ourmanna.com/api/v1/get/?format=text')
+      .then(res => res.text())
+      .then(setVerse)
+      .catch(error => console.error('Failed to fetch Scripture:', error));
   }, []);
 
   useEffect(() => {
@@ -96,291 +83,200 @@ export default function Home() {
   // Show splash until auth is confirmed (non-logged-in)
   if (!authChecked) return <SplashLoader />;
 
-  const features = [
-    { icon: Target },
-    { icon: Calendar },
-    { icon: Brain },
-    { icon: Heart },
-    { icon: TrendingUp },
-    { icon: Users }
+  const t = translations[language];
+  const date = launchDate(language);
+  const withDate = (text: string) => text.replace('{date}', date);
+
+  const apps = [
+    { icon: Smartphone, title: t.androidTitle, description: t.androidDescription },
+    { icon: Apple, title: t.iosTitle, description: t.iosDescription },
   ];
 
   return (
     <div className="relative min-h-screen flex flex-col overflow-x-hidden bg-background selection:bg-violet-500/30">
-      
-      {/* Animated Background Gradients */}
-      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-        <motion.div 
-          animate={{ 
-            x: [0, 50, 0],
-            y: [0, 30, 0],
-            scale: [1, 1.1, 1]
-          }}
-          transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-violet-600/10 dark:bg-violet-600/20 blur-[120px]"
-        />
-        <motion.div 
-          animate={{ 
-            x: [0, -50, 0],
-            y: [0, -30, 0],
-            scale: [1, 1.2, 1]
-          }}
-          transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-blue-600/10 dark:bg-blue-600/20 blur-[120px]"
-        />
-        <motion.div 
-          animate={{ 
-            x: [0, 30, 0],
-            y: [0, -40, 0]
-          }}
-          transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-[50%] left-[50%] w-[300px] h-[300px] rounded-full bg-purple-600/5 dark:bg-purple-600/10 blur-[100px]"
-        />
-      </div>
+      {/* A soft wash of colour behind the top of the page */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[640px] bg-gradient-to-b from-violet-100/70 via-violet-50/30 to-transparent dark:from-violet-950/40 dark:via-violet-950/10" />
 
       {/* Navbar */}
-      <nav className="relative z-10 w-full flex justify-between items-center py-6 px-8 backdrop-blur-md border-b border-black/5 dark:border-white/10">
-        <motion.h1 
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="text-2xl font-black tracking-tighter text-foreground"
-        >
-          MASTERY<span className="text-violet-500">.</span>
-        </motion.h1>
-
-        <div className="flex items-center gap-2">
-          <Link href="/privacy">
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+      <nav className="relative z-10 border-b border-black/5 dark:border-white/10 bg-background/70 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:px-8">
+          <span className="text-2xl font-black tracking-tighter text-foreground">
+            MASTERY<span className="text-violet-500">.</span>
+          </span>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Link href="/privacy" className="hidden rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline">
               {t.privacy}
-            </Button>
-          </Link>
-          <Link href="/terms">
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+            </Link>
+            <Link href="/terms" className="hidden rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline">
               {t.terms}
-            </Button>
-          </Link>
-          <LanguageSwitcher currentLanguage={language} onLanguageChange={handleLanguageChange} />
-          <ThemeSwitcher />
+            </Link>
+            <LanguageSwitcher currentLanguage={language} onLanguageChange={handleLanguageChange} />
+            <ThemeSwitcher />
+            <Link href="/auth/login" className="ml-1 rounded-full border border-black/10 dark:border-white/15 px-4 py-2 text-sm font-semibold transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.06]">
+              {t.signIn}
+            </Link>
+          </div>
         </div>
       </nav>
 
-      {/* Hero Section */}
-      <section className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center pt-12 pb-20">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="max-w-4xl"
-        >
+      {/* Hero: what Mastery is, where to get it, and the app on two phones */}
+      <section className="relative z-10 px-5 pt-12 pb-16 sm:px-8 lg:pt-16">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-6">
           <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.5 }}
-            className="mb-4 inline-block"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: 'easeOut' }}
+            className="text-center lg:text-left"
           >
-            <span className="bg-violet-500/10 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400 px-4 py-2 rounded-full text-sm font-semibold border border-violet-500/20">
-              {t.tagline}
-            </span>
-          </motion.div>
+            <Link href="/waitlist" className="group inline-flex items-center gap-2 rounded-2xl border border-violet-500/20 bg-background/80 px-4 py-1.5 text-left text-xs font-semibold text-violet-700 dark:text-violet-300 shadow-sm transition-colors hover:border-violet-500/40 sm:rounded-full sm:text-sm">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+              {withDate(t.availability)}
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+            </Link>
 
-          <motion.h2 
-            className="text-5xl md:text-7xl font-bold text-foreground mb-6 tracking-tight"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            {t.welcomeTo} <span className="bg-clip-text text-transparent bg-gradient-to-r from-violet-500 to-blue-500 dark:from-violet-400 dark:to-blue-400">Mastery</span>
-          </motion.h2>
-          
-          <motion.p 
-            className="text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed max-w-2xl mx-auto"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-          >
-            {t.heroDescription}
-          </motion.p>
+            <h1 className="mt-7 text-4xl font-bold tracking-tight text-foreground sm:text-6xl lg:text-[3.25rem] lg:leading-[1.05] xl:text-[3.6rem]">
+              {t.heroTitle}
+              <span className="block bg-gradient-to-r from-violet-600 to-indigo-500 bg-clip-text pb-1 text-transparent dark:from-violet-400 dark:to-indigo-300">
+                {t.heroTitleAccent}
+              </span>
+            </h1>
 
-          <motion.div 
-            className="flex flex-col sm:flex-row gap-4 justify-center items-center"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-          >
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button
-                className="bg-violet-600 hover:bg-violet-500 text-white px-10 py-7 text-lg font-semibold rounded-full shadow-[0_0_20px_rgba(124,58,237,0.4)] transition-all"
-                onClick={() => router.push('/auth/sign-up')}
-              >
+            <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground lg:mx-0">
+              {t.heroDescription}
+            </p>
+
+            <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap lg:justify-start">
+              <Link href="/auth/sign-up" className={`${primaryButton} w-full sm:w-auto`}>
                 {t.getStarted}
-                <ChevronRight className="ml-2 w-5 h-5" />
-              </Button>
-            </motion.div>
-            
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button
-                variant="outline"
-                className="px-10 py-7 text-lg font-semibold rounded-full border-2"
-                onClick={() => router.push('/auth/login')}
-              >
-                {t.signIn}
-              </Button>
-            </motion.div>
-          </motion.div>
-        </motion.div>
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+              <Link href="/waitlist" className={`${secondaryButton} w-full sm:w-auto`}>
+                {t.joinWaitlist}
+              </Link>
+            </div>
 
-        {/* Scripture Card */}
-        <AnimatePresence>
-          {bibleVerse && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ delay: 0.8 }}
-              className="mt-16 p-6 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 backdrop-blur-lg max-w-md mx-auto"
-            >
-              <p className="text-xs font-bold uppercase tracking-widest text-violet-500 dark:text-violet-400 mb-3 flex items-center justify-center gap-2">
-                <Sparkles className="w-3 h-3" />
-                {t.dailyInspiration}
-              </p>
-              <p className="text-foreground/80 dark:text-slate-300 italic leading-relaxed">"{bibleVerse}"</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            {/* Where it runs */}
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground lg:justify-start">
+              <span className="inline-flex items-center gap-1.5"><Globe className="h-4 w-4 text-emerald-600" />{t.webTitle}</span>
+              <span className="inline-flex items-center gap-1.5"><Smartphone className="h-4 w-4" />{t.androidTitle}</span>
+              <span className="inline-flex items-center gap-1.5"><Apple className="h-4 w-4" />{t.iosTitle}</span>
+            </div>
+          </motion.div>
+
+          <PhoneMockups m={t.mock} />
+        </div>
+
+        {verse && (
+          <motion.figure
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3 }}
+            className="mx-auto mt-14 max-w-2xl rounded-2xl border border-black/5 dark:border-white/10 bg-background/80 px-6 py-5 text-center shadow-sm"
+          >
+            <figcaption className="text-xs font-semibold uppercase tracking-widest text-violet-600 dark:text-violet-400">
+              {t.verseOfTheDay}
+            </figcaption>
+            <blockquote className="mt-2 italic leading-relaxed text-foreground/80">“{verse}”</blockquote>
+          </motion.figure>
+        )}
       </section>
 
-      {/* Features Section */}
-      <section className="relative z-10 py-20 px-6 bg-gradient-to-b from-transparent via-violet-50/30 to-transparent dark:via-violet-950/10">
-        <div className="max-w-6xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="text-center mb-16"
-          >
-            <h3 className="text-4xl md:text-5xl font-bold text-foreground mb-4">
-              {t.featuresTitle}
-            </h3>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              {t.featuresSubtitle}
-            </p>
+      {/* Features */}
+      <section className="relative z-10 px-5 py-20 sm:px-8">
+        <div className="mx-auto max-w-6xl">
+          <motion.div {...reveal} className="mx-auto max-w-2xl text-center">
+            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{t.featuresTitle}</h2>
+            <p className="mt-4 text-lg text-muted-foreground">{t.featuresSubtitle}</p>
           </motion.div>
 
-          <motion.div 
-            variants={container}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true }}
-            className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
-          >
-            {t.features.map((feature, index) => (
-              <motion.div
-                key={index}
-                variants={item}
-                whileHover={{ y: -5, transition: { duration: 0.2 } }}
-                className="p-6 rounded-2xl bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-black/5 dark:border-white/10 shadow-sm hover:shadow-lg transition-all"
-              >
-                <div className="w-12 h-12 rounded-xl bg-violet-500/10 dark:bg-violet-500/20 flex items-center justify-center mb-4">
-                  {(() => {
-                    const Icon = features[index].icon;
-                    return <Icon className="w-6 h-6 text-violet-600 dark:text-violet-400" />;
-                  })()}
-                </div>
-                <h4 className="text-xl font-bold text-foreground mb-2">{feature.title}</h4>
-                <p className="text-muted-foreground">{feature.description}</p>
-              </motion.div>
-            ))}
-          </motion.div>
+          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {t.features.map((feature, index) => {
+              const Icon = featureIcons[index];
+              return (
+                <motion.div
+                  key={feature.title}
+                  {...reveal}
+                  transition={{ ...reveal.transition, delay: (index % 3) * 0.08 }}
+                  className="rounded-2xl border border-black/5 dark:border-white/10 bg-background p-6 shadow-sm"
+                >
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/10">
+                    <Icon className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                  </div>
+                  <h3 className="mt-4 text-lg font-semibold text-foreground">{feature.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{feature.description}</p>
+                </motion.div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Platform Availability Section */}
-      <section className="relative z-10 py-20 px-6">
-        <div className="max-w-5xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <h3 className="text-4xl md:text-5xl font-bold text-foreground mb-4">
-              {t.platformTitle}
-            </h3>
-            <p className="text-lg text-muted-foreground">
-              {t.platformSubtitle}
-            </p>
+      {/* Where to use it: the web app now, the store apps at launch */}
+      <section className="relative z-10 bg-violet-50/50 dark:bg-white/[0.02] px-5 py-20 sm:px-8">
+        <div className="mx-auto max-w-6xl">
+          <motion.div {...reveal} className="mx-auto max-w-2xl text-center">
+            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{t.platformTitle}</h2>
+            <p className="mt-4 text-lg text-muted-foreground">{withDate(t.platformSubtitle)}</p>
           </motion.div>
 
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.2 }}
-            className="grid md:grid-cols-3 gap-6"
-          >
-            {/* Android */}
-            <motion.div 
-              whileHover={{ scale: 1.02 }}
-              className="p-8 rounded-2xl bg-gradient-to-br from-green-500/10 to-green-600/5 border-2 border-green-500/20 dark:border-green-400/20"
-            >
-              <Smartphone className="w-12 h-12 text-green-600 dark:text-green-400 mb-4" />
-              <h4 className="text-2xl font-bold mb-2 text-foreground">{t.androidTitle}</h4>
-              <p className="text-muted-foreground mb-4">
-                {t.androidDescription}
-              </p>
-              <div className="flex items-center gap-2 text-green-600 dark:text-green-400 font-semibold">
-                <CheckCircle2 className="w-5 h-5" />
-                <span>{t.androidBadge}</span>
+          <div className="mt-14 grid gap-5 lg:grid-cols-3">
+            {/* The web app, ready today */}
+            <motion.div {...reveal} className="flex flex-col rounded-2xl border-2 border-violet-500/30 bg-background p-7 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/10">
+                  <Globe className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+                  {t.availableNow}
+                </span>
               </div>
+              <h3 className="mt-5 text-xl font-semibold text-foreground">{t.webTitle}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{t.webDescription}</p>
+              <Link href="/auth/sign-up" className={`${primaryButton} mt-6 py-3 text-sm`}>
+                {t.webButton}
+                <ChevronRight className="h-4 w-4" />
+              </Link>
             </motion.div>
 
-            {/* iOS PWA */}
-            <motion.div 
-              whileHover={{ scale: 1.02 }}
-              className="p-8 rounded-2xl bg-gradient-to-br from-blue-500/10 to-blue-600/5 border-2 border-blue-500/20 dark:border-blue-400/20"
-            >
-              <Apple className="w-12 h-12 text-blue-600 dark:text-blue-400 mb-4" />
-              <h4 className="text-2xl font-bold mb-2 text-foreground">{t.iosTitle}</h4>
-              <p className="text-muted-foreground mb-4">
-                {t.iosDescription}
-              </p>
-              <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-semibold">
-                <CheckCircle2 className="w-5 h-5" />
-                <span>{t.iosBadge}</span>
-              </div>
-            </motion.div>
+            {/* The Android and iPhone apps, coming at launch */}
+            {apps.map(({ icon: Icon, title, description }, index) => (
+              <motion.div
+                key={title}
+                {...reveal}
+                transition={{ ...reveal.transition, delay: (index + 1) * 0.08 }}
+                className="flex flex-col rounded-2xl border border-black/5 dark:border-white/10 bg-background p-7 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-black/[0.04] dark:bg-white/[0.06]">
+                    <Icon className="h-5 w-5 text-foreground/70" />
+                  </div>
+                  <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                    {withDate(t.comingOn)}
+                  </span>
+                </div>
+                <h3 className="mt-5 text-xl font-semibold text-foreground">{title}</h3>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
+                <Link href="/waitlist" className={`${secondaryButton} mt-6 py-3 text-sm`}>
+                  {t.waitlistButton}
+                </Link>
+              </motion.div>
+            ))}
+          </div>
 
-            {/* Desktop */}
-            <motion.div 
-              whileHover={{ scale: 1.02 }}
-              className="p-8 rounded-2xl bg-gradient-to-br from-violet-500/10 to-violet-600/5 border-2 border-violet-500/20 dark:border-violet-400/20"
-            >
-              <Monitor className="w-12 h-12 text-violet-600 dark:text-violet-400 mb-4" />
-              <h4 className="text-2xl font-bold mb-2 text-foreground">{t.desktopTitle}</h4>
-              <p className="text-muted-foreground mb-4">
-                {t.desktopDescription}
-              </p>
-              <div className="flex items-center gap-2 text-violet-600 dark:text-violet-400 font-semibold">
-                <CheckCircle2 className="w-5 h-5" />
-                <span>{t.desktopBadge}</span>
-              </div>
-            </motion.div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.4 }}
-            className="mt-12 p-6 rounded-2xl bg-violet-500/5 dark:bg-violet-500/10 border border-violet-500/20"
-          >
-            <h4 className="text-lg font-bold mb-3 text-foreground text-center">{t.pwaInstructionsTitle}</h4>
-            <ol className="space-y-2 text-muted-foreground max-w-2xl mx-auto">
-              {t.pwaSteps.map((step, index) => (
-                <li key={index} className="flex items-start gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-violet-500 text-white flex items-center justify-center text-sm font-bold">{index + 1}</span>
-                  <span>{step}</span>
+          {/* Installing the web app */}
+          <motion.div {...reveal} className="mt-10 rounded-2xl border border-black/5 dark:border-white/10 bg-background p-7 shadow-sm">
+            <h3 className="text-lg font-semibold text-foreground">{t.installTitle}</h3>
+            <ol className="mt-5 grid gap-5 md:grid-cols-3">
+              {t.installSteps.map((step, index) => (
+                <li key={step.title} className="flex gap-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-600 text-sm font-bold text-white">
+                    {index + 1}
+                  </span>
+                  <span>
+                    <span className="block font-semibold text-foreground">{step.title}</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{step.text}</span>
+                  </span>
                 </li>
               ))}
             </ol>
@@ -388,67 +284,46 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="relative z-10 py-20 px-6">
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          className="max-w-4xl mx-auto text-center p-12 rounded-3xl bg-gradient-to-br from-violet-500/10 to-blue-500/10 border border-violet-500/20 backdrop-blur-sm"
+      {/* Closing call to action */}
+      <section className="relative z-10 px-5 py-20 sm:px-8">
+        <motion.div
+          {...reveal}
+          className="mx-auto max-w-4xl rounded-3xl bg-gradient-to-br from-violet-600 to-indigo-700 px-6 py-12 text-center text-white shadow-lg sm:px-12"
         >
-          <h3 className="text-3xl md:text-5xl font-bold text-foreground mb-4">
-            {t.ctaTitle}
-          </h3>
-          <p className="text-lg text-muted-foreground mb-8 max-w-2xl mx-auto">
-            {t.ctaDescription}
-          </p>
-          <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="w-full sm:w-auto">
-            <Button
-              size="lg"
-              className="w-full sm:w-auto bg-violet-600 hover:bg-violet-500 text-white px-8 sm:px-12 py-6 text-base sm:text-xl font-semibold rounded-full shadow-[0_0_30px_rgba(124,58,237,0.5)] transition-all"
-              onClick={() => router.push('/auth/sign-up')}
-            >
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t.ctaTitle}</h2>
+          <p className="mx-auto mt-4 max-w-2xl text-lg text-white/85">{t.ctaDescription}</p>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link href="/auth/sign-up" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-violet-700 transition-colors hover:bg-violet-50 sm:w-auto">
               {t.ctaButton}
-              <ChevronRight className="ml-2 w-5 h-5" />
-            </Button>
-          </motion.div>
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+            <Link href="/waitlist" className="inline-flex w-full items-center justify-center rounded-full border border-white/40 px-7 py-3.5 font-semibold text-white transition-colors hover:bg-white/10 sm:w-auto">
+              {t.joinWaitlist}
+            </Link>
+          </div>
         </motion.div>
       </section>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
-        <div className="max-w-4xl mx-auto px-6 py-10 flex flex-col items-center gap-6">
-          {/* Brand */}
-          <h2 className="text-xl font-black tracking-tighter text-foreground">
-            MASTERY<span className="text-violet-500">.</span>
-          </h2>
-          <p className="text-sm text-muted-foreground text-center max-w-xs leading-relaxed">
-            Plan. Grow. Believe. Your spiritual growth companion.
-          </p>
-
-          {/* Links — wrap naturally on small screens */}
-          <div className="flex flex-wrap justify-center gap-x-5 gap-y-3 text-sm">
-            <Link href="/privacy" className="text-muted-foreground hover:text-foreground transition-colors">
-              {t.privacyPolicy}
-            </Link>
-            <Link href="/terms" className="text-muted-foreground hover:text-foreground transition-colors">
-              {t.termsConditions}
-            </Link>
-            <Link href="/auth/login" className="text-muted-foreground hover:text-foreground transition-colors">
-              {t.signIn}
-            </Link>
-            <Link href="/auth/sign-up" className="text-muted-foreground hover:text-foreground transition-colors font-semibold text-violet-500 dark:text-violet-400">
-              {t.signUp}
-            </Link>
+      <footer className="relative z-10 border-t border-black/5 dark:border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-5 px-5 py-10 sm:px-8 md:flex-row md:justify-between">
+          <div className="text-center md:text-left">
+            <span className="text-xl font-black tracking-tighter text-foreground">
+              MASTERY<span className="text-violet-500">.</span>
+            </span>
+            <p className="mt-1 text-sm text-muted-foreground">{t.footerTagline}</p>
           </div>
-
-          {/* Divider */}
-          <div className="w-12 h-px bg-border" />
-
-          <p className="text-xs text-muted-foreground/60 text-center">
-            &copy; {new Date().getFullYear()} {t.copyright}
-          </p>
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
+            <Link href="/privacy" className="text-muted-foreground transition-colors hover:text-foreground">{t.privacyPolicy}</Link>
+            <Link href="/terms" className="text-muted-foreground transition-colors hover:text-foreground">{t.termsConditions}</Link>
+            <Link href="/waitlist" className="text-muted-foreground transition-colors hover:text-foreground">{t.appWaitlist}</Link>
+            <Link href="/auth/login" className="text-muted-foreground transition-colors hover:text-foreground">{t.signIn}</Link>
+            <Link href="/auth/sign-up" className="font-semibold text-violet-600 dark:text-violet-400">{t.signUp}</Link>
+          </div>
         </div>
+        <p className="pb-8 text-center text-xs text-muted-foreground/70">
+          &copy; {new Date().getFullYear()} {t.copyright}
+        </p>
       </footer>
     </div>
   );
