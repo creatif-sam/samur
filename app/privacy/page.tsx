@@ -1,9 +1,9 @@
 import React from 'react';
-import { Shield, Lock, Users, Database, Trash2, Mail, Bell, Baby, RefreshCw, Globe, Link2 } from 'lucide-react';
+import { Shield, Lock, Users, Database, Trash2, Mail, Bell, Baby, RefreshCw, Globe, Link2, Hourglass } from 'lucide-react';
 import Link from 'next/link';
 
 const PrivacyPolicy = () => {
-  const lastUpdated = "December 11, 2026";
+  const lastUpdated = "December 13, 2026";
 
   return (
     <div className="min-h-screen bg-white text-gray-800 font-sans">
@@ -51,6 +51,7 @@ const PrivacyPolicy = () => {
             <li><strong>Business card:</strong> The name, title, email, phone number, website, LinkedIn link and photo you put on your card. See section 5 for who can see it.</li>
             <li><strong>Booking page:</strong> Your booking settings (link, title, meeting lengths, hours, days and where you meet, such as a video-call link or an address).</li>
             <li><strong>People who book a time with you:</strong> When someone books through your booking page, we store the name, email address, optional phone number and note they enter, their time zone and language, and the time they booked. These visitors do not need a Mastery account.</li>
+            <li><strong>App waitlist:</strong> If you join the waitlist for the mobile apps, the name and email address you enter, the language of the page and when you joined. See section 6.</li>
             <li><strong>Prayer times and time zone:</strong> The daily prayer reminder times you choose, and your device's time zone, saved to your account so reminders arrive at the right local time.</li>
             <li><strong>Financial data:</strong> Budget categories, transactions, and money-planner entries you manually enter. We do not connect to bank accounts or process payments — this data is for your personal tracking only.</li>
             <li><strong>Community content:</strong> Posts, comments, and goals you explicitly share with a partner or the community feed.</li>
@@ -81,7 +82,7 @@ const PrivacyPolicy = () => {
             </div>
             <div className="p-4 border border-gray-100 rounded-lg shadow-sm">
               <span className="font-bold text-purple-700 block mb-1">Emails</span>
-              Sending your weekly summary, and booking confirmations and cancellations to you and to the people who book you.
+              Sending your weekly summary, booking confirmations and cancellations to you and to the people who book you, and the waitlist emails to people who join the app waitlist.
             </div>
             <div className="p-4 border border-gray-100 rounded-lg shadow-sm">
               <span className="font-bold text-purple-700 block mb-1">Pages You Publish</span>
@@ -146,11 +147,44 @@ const PrivacyPolicy = () => {
           </ul>
         </section>
 
-        {/* Section 6: Sharing */}
+        {/* Section 6: App waitlist */}
+        <section className="mb-12">
+          <div className="flex items-center mb-4">
+            <Hourglass className="text-purple-700 mr-3" size={28} />
+            <h2 className="text-2xl font-semibold text-purple-900">6. The App Waitlist</h2>
+          </div>
+          <p className="mb-3">
+            Anyone can join the waitlist for the Mastery Android and iPhone apps on our waitlist page
+            (mastery.samuelgyasi.com/waitlist). You do not need a Mastery account.
+          </p>
+          <ul className="list-disc ml-6 space-y-2">
+            <li>
+              <strong>What we keep:</strong> The name and email address you enter, the language the page was
+              in (English or French), and when you joined. It is not linked to a Mastery account.
+            </li>
+            <li>
+              <strong>What we use it for:</strong> One welcome email when you join, and an email when the apps
+              launch. We do not use it for anything else or add you to any other mailing list. Joining again
+              with the same address does not send another email.
+            </li>
+            <li>
+              <strong>Who sees it:</strong> Only us. The list is stored with Supabase, and the emails are sent
+              through Resend (see section 7).
+            </li>
+            <li>
+              <strong>Leaving the list:</strong> Email{' '}
+              <a href="mailto:tech@samuelgyasi.com" className="text-purple-700 hover:underline">tech@samuelgyasi.com</a>{' '}
+              and we will remove you. Otherwise we keep your details until we no longer need the list after
+              the apps launch.
+            </li>
+          </ul>
+        </section>
+
+        {/* Section 7: Sharing */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <Users className="text-purple-700 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900">6. Data Sharing & Third Parties</h2>
+            <h2 className="text-2xl font-semibold text-purple-900">7. Data Sharing & Third Parties</h2>
           </div>
           <p className="mb-3">
             We <strong>do not sell</strong> your personal data. We only share data in these limited situations:
@@ -159,7 +193,7 @@ const PrivacyPolicy = () => {
             <li><strong>Supabase</strong> — our database, authentication, and file storage provider. Your account and content data are stored on Supabase's infrastructure under their security practices.</li>
             <li><strong>Vercel</strong> — hosts and serves the Mastery web app and API.</li>
             <li><strong>Expo Push Service</strong> (with Google Firebase Cloud Messaging on Android and Apple Push Notification service on iPhone) — delivers push notifications to the mobile app; it receives only the push token and notification content, not your account credentials.</li>
-            <li><strong>Resend</strong> — sends our emails (your weekly summary, and booking emails to you and to the people who book you); it receives the recipient's address and the email's content.</li>
+            <li><strong>Resend</strong> — sends our emails (your weekly summary, booking emails to you and to the people who book you, and waitlist emails); it receives the recipient's address and the email's content.</li>
             <li><strong>Bible text services</strong> (getBible and bible-api.com) — supply Bible chapters when you read; they receive which chapter is requested, not your account details.</li>
             <li><strong>Speech recognition (mobile app)</strong> — when you tap the microphone to dictate, your speech is turned into text by your phone's speech service (Google on Android, Apple on iOS) under their privacy terms.</li>
             <li><strong>Your accountability partner</strong> — sees only what you share with them: shared goals and posts, prayer requests you mark shared (and when you prayed for theirs), books you share and their reading notes, the events you share in your week, and your check-ins and prayer streaks.</li>
@@ -171,11 +205,11 @@ const PrivacyPolicy = () => {
           </p>
         </section>
 
-        {/* Section 7: Data Retention & Deletion */}
+        {/* Section 8: Data Retention & Deletion */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <Trash2 className="text-purple-700 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900">7. Data Retention & Deletion</h2>
+            <h2 className="text-2xl font-semibold text-purple-900">8. Data Retention & Deletion</h2>
           </div>
           <p className="mb-3">
             We keep your data for as long as your account is active, so the app can function. You are in
@@ -207,11 +241,11 @@ const PrivacyPolicy = () => {
           </p>
         </section>
 
-        {/* Section 8: Security */}
+        {/* Section 9: Security */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <Lock className="text-purple-700 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900">8. Data Security</h2>
+            <h2 className="text-2xl font-semibold text-purple-900">9. Data Security</h2>
           </div>
           <p>
             Data is transmitted using HTTPS/TLS encryption and stored with Supabase, which enforces
@@ -221,11 +255,11 @@ const PrivacyPolicy = () => {
           </p>
         </section>
 
-        {/* Section 9: International Transfers */}
+        {/* Section 10: International Transfers */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <Globe className="text-purple-700 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900">9. International Data Transfers</h2>
+            <h2 className="text-2xl font-semibold text-purple-900">10. International Data Transfers</h2>
           </div>
           <p>
             Our service providers (Supabase, Vercel, Resend, Expo) may process and store data in countries other
@@ -234,11 +268,11 @@ const PrivacyPolicy = () => {
           </p>
         </section>
 
-        {/* Section 10: Children's Privacy */}
+        {/* Section 11: Children's Privacy */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <Baby className="text-purple-700 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900">10. Children's Privacy</h2>
+            <h2 className="text-2xl font-semibold text-purple-900">11. Children's Privacy</h2>
           </div>
           <p>
             Mastery is not directed at children under 13, and we do not knowingly collect personal
@@ -247,11 +281,11 @@ const PrivacyPolicy = () => {
           </p>
         </section>
 
-        {/* Section 11: Your Rights */}
+        {/* Section 12: Your Rights */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <Shield className="text-purple-700 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900">11. Your Rights</h2>
+            <h2 className="text-2xl font-semibold text-purple-900">12. Your Rights</h2>
           </div>
           <p>
             Depending on your location, you may have rights to access, correct, export, or delete your
@@ -261,11 +295,11 @@ const PrivacyPolicy = () => {
           </p>
         </section>
 
-        {/* Section 12: Changes */}
+        {/* Section 13: Changes */}
         <section className="mb-12">
           <div className="flex items-center mb-4">
             <RefreshCw className="text-purple-700 mr-3" size={28} />
-            <h2 className="text-2xl font-semibold text-purple-900">12. Changes to This Policy</h2>
+            <h2 className="text-2xl font-semibold text-purple-900">13. Changes to This Policy</h2>
           </div>
           <p>
             We may update this Privacy Policy from time to time. Material changes will be reflected by
@@ -274,7 +308,7 @@ const PrivacyPolicy = () => {
           </p>
         </section>
 
-        {/* Section 13: Contact */}
+        {/* Section 14: Contact */}
         <section className="mt-16 pt-8 border-t border-gray-200 text-center">
           <div className="flex justify-center items-center mb-4">
             <Mail className="text-purple-700 mr-3" size={28} />
