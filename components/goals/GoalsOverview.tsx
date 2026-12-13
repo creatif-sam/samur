@@ -391,6 +391,18 @@ export function GoalsOverview({ goals, allGoals, roles, roleCategories, rolesRea
               </button>
             )}
           />
+          {/* How many roles you live in and how many categories hold them */}
+          <div className="mb-4 grid grid-cols-2 gap-2">
+            {[
+              { label: 'Roles', value: roles.length },
+              { label: 'Categories', value: roleCategories.length },
+            ].map(s => (
+              <div key={s.label} className="rounded-2xl bg-muted/50 px-3 py-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{tr(s.label)}</p>
+                <p className="text-xl font-black leading-tight">{s.value}</p>
+              </div>
+            ))}
+          </div>
           {roles.length === 0 ? (
             <button onClick={onOpenRoles} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-border p-4 text-left transition hover:bg-muted/50">
               <Users className="h-5 w-5 shrink-0 text-violet-500" />

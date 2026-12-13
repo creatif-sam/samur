@@ -179,6 +179,7 @@ export const COMPASS: Record<string, string> = {
   'No Vision (Standalone)': 'Aucune vision (indépendant)',
   'A linked goal moves its vision forward.': 'Un objectif lié fait avancer sa vision.',
   'Category': 'Catégorie',
+  'Categories': 'Catégories',
   '🎯 General': '🎯 Général',
   'Add new category': 'Ajouter une catégorie',
   'Category name': 'Nom de la catégorie',
