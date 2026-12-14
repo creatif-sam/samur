@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { appLocale } from '@/lib/i18n'
 import { HelpTip } from '@/components/ui/help-tip'
+import WeeklyVideos from '@/components/library/WeeklyVideos'
 import { toLocalDateKey, parseDateKey } from '@/lib/dates'
 import {
   bookKey, highlightOfWeek, joinBook, loadFeed, progress, setLike, shareBook,
@@ -112,6 +113,10 @@ export default function LibraryFeed() {
 
   return (
     <div className="space-y-4">
+      {/* Videos you plan for the week, with your partner, above the books */}
+      {userId && <WeeklyVideos userId={userId} partner={data.partner} />}
+      {userId && <div className="h-px bg-border/70" />}
+
       <div className="flex items-baseline justify-between px-1">
         <div className="flex items-center gap-1">
           <h2 className="text-xl font-black">{tr('Our shelf')}</h2>
