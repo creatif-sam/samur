@@ -1,6 +1,7 @@
 import { McpServer, OAuthError, OAuthErrorCode, type AuthInfo } from '@modelcontextprotocol/server'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import { readClaims } from '@/lib/supabase/connectedApp'
 import { CalendarError, addEvent, deleteEvent, findFreeTime, getSchedule, localNow, updateEvent, type CalendarUser } from './calendar'
 
 // The planner as an MCP server, so AI apps like Claude can read and plan the calendar.
@@ -34,16 +35,6 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
   if (error || !data.user) throw invalid()
   const user: CalendarUser = { supabase, userId: data.user.id, timeZone: data.user.user_metadata?.timezone }
   return { token, clientId: claims.client_id ?? 'mastery', scopes: [], expiresAt: claims.exp, extra: { user } }
-}
-
-// Only to read when the token ends and which app holds it; Supabase decides whether it is valid
-function readClaims(token: string): { exp: number; client_id?: string } | null {
-  try {
-    const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'))
-    return typeof claims.exp === 'number' ? claims : null
-  } catch {
-    return null
-  }
 }
 
 // ---------- the tools ----------

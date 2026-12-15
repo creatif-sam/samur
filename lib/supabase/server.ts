@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
+import { AuthSessionMissingError, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies, headers } from "next/headers";
+import { isConnectedApp } from "./connectedApp";
 
 const SIXTY_DAYS_SECONDS = 60 * 24 * 60 * 60
 
@@ -12,6 +14,8 @@ const SIXTY_DAYS_SECONDS = 60 * 24 * 60 * 60
  * user's access token as `Authorization: Bearer <token>` instead. The client
  * then queries as that user (RLS applies) and `auth.getUser()` checks the token
  * with Supabase Auth, so API routes work the same for both apps.
+ *
+ * Connected AI apps (Claude, ChatGPT) are never signed in here: they only get /api/mcp.
  */
 export async function createClient() {
   const token = await bearerToken()
@@ -19,7 +23,7 @@ export async function createClient() {
 
   const cookieStore = await cookies();
 
-  return createServerClient(
+  return withoutConnectedApps(createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
@@ -43,7 +47,19 @@ export async function createClient() {
         },
       },
     },
-  );
+  ));
+}
+
+// Some routes go on to use the service role, which the database rules don't hold back
+function withoutConnectedApps(client: SupabaseClient, token?: string) {
+  const getUser = client.auth.getUser.bind(client.auth)
+  client.auth.getUser = async (jwt?: string) => {
+    const used = jwt ?? token ?? (await client.auth.getSession()).data.session?.access_token
+    if (used && isConnectedApp(used)) return { data: { user: null }, error: new AuthSessionMissingError() }
+    // Without a stored session, getUser() needs the token itself
+    return getUser(jwt ?? token)
+  }
+  return client
 }
 
 async function bearerToken(): Promise<string | null> {
@@ -62,7 +78,7 @@ async function bearerToken(): Promise<string | null> {
 }
 
 function createBearerClient(token: string) {
-  const client = createServerClient(
+  return withoutConnectedApps(createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
@@ -74,9 +90,5 @@ function createBearerClient(token: string) {
         setAll() {},
       },
     },
-  );
-  // With no stored session, getUser() would report no user; check the token itself
-  const getUser = client.auth.getUser.bind(client.auth)
-  client.auth.getUser = (jwt?: string) => getUser(jwt ?? token)
-  return client
+  ), token)
 }
