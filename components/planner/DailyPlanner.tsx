@@ -124,6 +124,13 @@ export default function DailyPlanner() {
   const doneRockIds = useMemo(() => new Set(rocks.filter(r => r.done).map(r => r.id)), [rocks])
   const shownTasks = useMemo(() => hideFinishedRockSessions(tasks, doneRockIds, completedTaskIds), [tasks, doneRockIds, completedTaskIds])
   const hiddenSessions = tasks.length - shownTasks.length
+  // Events per day for the day strip, counted as the schedule shows them; the day on screen comes from the screen
+  const dayCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const d of weekData) counts[d.day] = hideFinishedRockSessions(d.tasks, doneRockIds, d.completed).length
+    if (!loading) counts[dateKey] = shownTasks.length
+    return counts
+  }, [weekData, doneRockIds, loading, dateKey, shownTasks])
 
   // Latest state for async callbacks (debounced saves, undo actions)
   const stateRef = useRef<DaySnapshot & { loadedDateKey: string | null; userId: string | null }>(null!)
@@ -185,7 +192,7 @@ export default function DailyPlanner() {
             if (isMissingRoles(err?.message)) return { r: [] as WeeklyRock[], ok: false }
             throw err
           }),
-          loadWeek(supabase, userId, week),
+          loadWeek(supabase, userId, week, partnerId),
         ])
         if (!live) return
         setRocks(weekRocks.r)
@@ -206,7 +213,7 @@ export default function DailyPlanner() {
       window.removeEventListener('planner:changed', onChanged)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [userId, week]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [userId, partnerId, week]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Flush a pending text save when switching day, leaving the page or backgrounding the app
   useEffect(() => () => flushPendingSave(), [dateKey])
@@ -555,7 +562,7 @@ export default function DailyPlanner() {
     if (!quickParsed) return null
     if (quickParsed.start && quickParsed.end) return { start: quickParsed.start, end: quickParsed.end }
     const other = weekData.find(d => d.day === quickParsed.day)
-    const dayTasks = quickParsed.day === dateKey ? shownTasks : other ? hideFinishedRockSessions(other.tasks, doneRockIds, other.completed) : []
+    const dayTasks = quickParsed.day === dateKey ? shownTasks : other ? hideFinishedRockSessions(other.tasks.filter(t => !t.owner_id || t.owner_id === userId), doneRockIds, other.completed) : []
     const start = nextSlot(dayTasks, quickParsed.day, quickParsed.duration)
     return { start: formatMinutes(start), end: formatMinutes((start + quickParsed.duration) % 1440) }
   }, [quickParsed, tasks, weekData, dateKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -862,33 +869,9 @@ export default function DailyPlanner() {
 
   return (
     <div className={`min-h-screen transition-colors duration-1000 ${theme.bg} font-sans pb-32`}>
-      <header className={`sticky top-0 transition-colors duration-1000 z-30 px-6 pt-12 pb-4 ${theme.bg} backdrop-blur-md`}>
-        <div className="flex justify-between items-end">
-          <div>
-            <h1 className={`text-3xl font-light uppercase tracking-[0.2em] opacity-40 ${theme.text}`}>{selectedDate.toLocaleString(appLocale(), { month: 'short' })}</h1>
-            <div className="flex items-baseline gap-2 mt-1">
-              <span className={`text-5xl font-bold tracking-tighter ${theme.text}`}>{selectedDate.getDate()}</span>
-              <span className={`text-lg font-semibold uppercase opacity-40 ${theme.text}`}>{selectedDate.toLocaleDateString(appLocale() ?? 'en-US', { weekday: 'short' })}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-5">
-            <Link href="/protected/analytics" className="transition-transform active:scale-90">
-              <BarChart3 className={`w-7 h-7 ${theme.text} opacity-80`} />
-            </Link>
-
-            <button
-              onClick={() => setView(v => v === 'monthly' ? 'daily' : 'monthly')}
-              aria-label={tr('Month')}
-              className={`relative transition-transform active:scale-90 ${view === 'monthly' ? 'scale-110' : ''}`}
-            >
-              <CalendarIcon className={`w-7 h-7 ${theme.text} ${view === 'monthly' ? 'opacity-100' : 'opacity-80'}`} />
-              <span className={`absolute inset-0 flex items-center justify-center text-[10px] font-bold mt-0.5 ${theme.text}`}>{new Date().getDate()}</span>
-            </button>
-          </div>
-        </div>
-        {/* Day, week or month */}
-        <div className="mt-4 flex rounded-2xl border border-white/50 bg-white/60 p-1 dark:border-slate-700/50 dark:bg-slate-800/60">
+      {/* Day, week or month, then analytics and the calendar; it stays just under the app's top bar */}
+      <header className={`sticky top-16 transition-colors duration-1000 z-30 flex items-center gap-4 px-4 pt-3 pb-3 ${theme.bg} backdrop-blur-md`}>
+        <div className="flex min-w-0 flex-1 rounded-2xl border border-white/50 bg-white/60 p-1 dark:border-slate-700/50 dark:bg-slate-800/60">
           {([['daily', 'Day'], ['weekly', 'Week'], ['monthly', 'Month']] as const).map(([value, label]) => (
             <button
               key={value}
@@ -900,6 +883,19 @@ export default function DailyPlanner() {
             </button>
           ))}
         </div>
+
+        <Link href="/protected/analytics" aria-label={tr('Analytics')} className="shrink-0 transition-transform active:scale-90">
+          <BarChart3 className={`w-6 h-6 ${theme.text} opacity-80`} />
+        </Link>
+
+        <button
+          onClick={() => setView(v => v === 'monthly' ? 'daily' : 'monthly')}
+          aria-label={tr('Month')}
+          className="relative shrink-0 transition-transform active:scale-90"
+        >
+          <CalendarIcon className={`w-7 h-7 ${theme.text} ${view === 'monthly' ? 'opacity-100' : 'opacity-80'}`} />
+          <span className={`absolute inset-0 flex items-center justify-center text-[10px] font-bold mt-0.5 ${theme.text}`}>{new Date().getDate()}</span>
+        </button>
       </header>
 
       {view === 'weekly' ? (
@@ -930,8 +926,8 @@ export default function DailyPlanner() {
         />
       ) : (
         <>
-      <div className="px-4 py-2 mt-4">
-        <TopCalendar selectedDate={selectedDate} onChange={setSelectedDate} />
+      <div className="px-4 py-2 mt-1">
+        <TopCalendar selectedDate={selectedDate} onChange={setSelectedDate} counts={dayCounts} />
       </div>
 
       <div className="mt-8 px-6">

@@ -252,6 +252,11 @@ export const PLANNER: Record<string, string> = {
   'Older events (by vision) · {h}h': 'Anciens événements (par vision) · {h} h',
   'Scheduled ✓': 'Planifié ✓',
   'Book more time': 'Réserver plus de temps',
+  // The day strip
+  "Previous day": "Jour précédent",
+  "Next day": "Jour suivant",
+  "No events": "Aucun événement",
+  "Choose a date": "Choisis une date",
   // Week view, big rocks, quick add, weekly review
   "{done} done · {doing} in progress": "{done} {done:fait|faits} · {doing} en cours",
   "{done} of {total} completed": "{done} sur {total} {done:terminé|terminés}",

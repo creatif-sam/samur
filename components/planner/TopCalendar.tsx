@@ -1,137 +1,110 @@
 'use client'
 
+import { useRef } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useTranslation } from '@/contexts/TranslationContext'
 import { appLocale } from '@/lib/i18n'
-import { useMemo, useRef } from 'react'
-import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
-import { parseDateKey, toLocalDateKey } from '@/lib/dates'
+import { addDays, parseDateKey, toLocalDateKey } from '@/lib/dates'
+import { weekStart } from '@/lib/roles'
+import { weekDays } from '@/lib/planner/week'
 
 interface TopCalendarProps {
   selectedDate: Date
   onChange: (date: Date) => void
+  // Events per day (YYYY-MM-DD); a day that hasn't loaded yet is left out
+  counts: Record<string, number>
 }
 
-export default function TopCalendar({
-  selectedDate,
-  onChange,
-}: TopCalendarProps) {
+const MAX_BARS = 5
+
+// The day on screen in large type, and its week (Sunday to Saturday) under it: one small
+// bar per event, so the busy and the free days show at a glance.
+export default function TopCalendar({ selectedDate, onChange, counts }: TopCalendarProps) {
+  const { tr } = useTranslation()
   const dateInputRef = useRef<HTMLInputElement>(null)
 
-  const monthLabel = selectedDate.toLocaleDateString(appLocale(), {
-    month: 'short',
-    year: 'numeric',
-  })
+  const selectedKey = toLocalDateKey(selectedDate)
+  const todayKey = toLocalDateKey(new Date())
+  const pick = (key: string) => onChange(parseDateKey(key))
+  const format = (key: string, options: Intl.DateTimeFormatOptions) => parseDateKey(key).toLocaleDateString(appLocale(), options)
+  const events = (n: number) => (n === 0 ? tr('No events') : tr('{tasksCount} {tasksCount:event|events}', { tasksCount: n }))
 
-  const { mobileDays, desktopDays } = useMemo(() => {
-    // DESKTOP: Keep 7 days for wider screens
-    const desktopBase = new Date(selectedDate)
-    desktopBase.setDate(selectedDate.getDate() - 3)
-    const desktopDays = Array.from({ length: 7 }).map((_, i) => {
-      const d = new Date(desktopBase)
-      d.setDate(desktopBase.getDate() + i)
-      return d
-    })
+  const weekday = format(selectedKey, { weekday: 'long' })
+  const near = selectedKey === todayKey ? tr('Today')
+    : selectedKey === addDays(todayKey, 1) ? tr('Tomorrow')
+    : selectedKey === addDays(todayKey, -1) ? tr('Yesterday')
+    : format(selectedKey, { month: 'long', year: 'numeric' })
+  const count = counts[selectedKey]
 
-    // MOBILE: Exactly 4 days (1 Past, Today/Selected, 2 Future)
-    const mobileBase = new Date(selectedDate)
-    mobileBase.setDate(selectedDate.getDate() - 1) // Start from 1 day ago
-    const mobileDays = Array.from({ length: 4 }).map((_, i) => {
-      const d = new Date(mobileBase)
-      d.setDate(mobileBase.getDate() + i)
-      return d
-    })
-
-    return { mobileDays, desktopDays }
-  }, [selectedDate])
-
-  function sameDay(a: Date, b: Date) {
-    return (
-      a.getFullYear() === b.getFullYear() &&
-      a.getMonth() === b.getMonth() &&
-      a.getDate() === b.getDate()
-    )
-  }
+  const arrow = 'grid h-11 w-11 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-500/10 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Centered Month/Year and Picker */}
-      <div className="flex items-center justify-between px-2">
-        <button 
-           onClick={() => dateInputRef.current?.showPicker()}
-           className="text-lg font-bold uppercase tracking-[0.2em] text-slate-900 flex items-center gap-2"
+    <div>
+      <div className="flex items-end justify-between gap-2">
+        <button
+          onClick={() => dateInputRef.current?.showPicker()}
+          title={tr('Choose a date')}
+          className="relative min-w-0 rounded-xl px-2 text-left"
         >
-          {monthLabel}
-          <Calendar size={14} className="text-slate-400" />
+          <span className="block text-[13px] font-semibold text-blue-700 first-letter:uppercase dark:text-blue-300">{near}</span>
+          <span className="block text-[26px] font-bold leading-tight tracking-tight text-slate-900 first-letter:uppercase dark:text-slate-100">{weekday}</span>
         </button>
-        
-        <div className="flex gap-1">
-          <button onClick={() => {
-            const d = new Date(selectedDate); d.setDate(d.getDate() - 1); onChange(d);
-          }} className="p-2 text-slate-400 hover:text-slate-900"><ChevronLeft size={20} /></button>
-          <button onClick={() => {
-            const d = new Date(selectedDate); d.setDate(d.getDate() + 1); onChange(d);
-          }} className="p-2 text-slate-400 hover:text-slate-900"><ChevronRight size={20} /></button>
+
+        <div className="flex shrink-0 items-center gap-0.5">
+          {selectedKey !== todayKey && (
+            <button
+              onClick={() => pick(todayKey)}
+              className="h-9 whitespace-nowrap rounded-full bg-blue-100/70 px-3.5 text-[13px] font-semibold text-blue-700 transition hover:bg-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25"
+            >
+              {tr('Today')}
+            </button>
+          )}
+          <button onClick={() => pick(addDays(selectedKey, -1))} aria-label={tr('Previous day')} className={arrow}><ChevronLeft size={20} /></button>
+          <button onClick={() => pick(addDays(selectedKey, 1))} aria-label={tr('Next day')} className={arrow}><ChevronRight size={20} /></button>
         </div>
       </div>
+      {/* On its own line, so the count is never cut off next to the buttons */}
+      <p className="px-2 text-sm text-slate-600 dark:text-slate-400">
+        {format(selectedKey, { day: 'numeric', month: 'long' })}{count !== undefined && ` · ${events(count)}`}
+      </p>
 
-      {/* Rolling Days Container */}
-      <div className="flex justify-between items-center gap-2 px-1">
-        {/* Mobile View: 4 Days */}
-        <div className="flex sm:hidden w-full justify-between gap-2">
-          {mobileDays.map(day => {
-            const active = sameDay(day, selectedDate)
-            const isToday = sameDay(day, new Date())
-
-            return (
-              <button
-                key={day.toDateString()}
-                onClick={() => onChange(day)}
-                className={`flex-1 flex flex-col items-center justify-center py-4 rounded-[24px] transition-all duration-300 ${
-                  active
-                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-100 scale-105'
-                    : 'bg-transparent text-slate-400'
-                }`}
-              >
-                <span className={`text-[10px] font-bold uppercase tracking-widest mb-1 ${active ? 'text-blue-100' : 'text-slate-300'}`}>
-                  {day.toLocaleDateString(appLocale(), { weekday: 'short' })}
+      <div className="mt-4 grid grid-cols-7 gap-1">
+        {weekDays(weekStart(selectedKey)).map(day => {
+          const on = day === selectedKey
+          const n = counts[day]
+          return (
+            <button
+              key={day}
+              onClick={() => pick(day)}
+              aria-pressed={on}
+              aria-label={[format(day, { weekday: 'long', day: 'numeric', month: 'long' }), n !== undefined && events(n)].filter(Boolean).join(', ')}
+              className={`flex flex-col items-center gap-2 rounded-[14px] py-2.5 transition-colors ${on ? 'bg-blue-100/70 dark:bg-blue-500/15' : 'hover:bg-slate-500/10'}`}
+            >
+              <span className="flex h-[42px] flex-col justify-end gap-[3px]">
+                {Array.from({ length: Math.min(n ?? 0, MAX_BARS) }, (_, i) => (
+                  <span key={i} className={`h-1.5 w-6 rounded-[3px] ${on ? 'bg-blue-600 dark:bg-blue-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                ))}
+              </span>
+              <span className="flex flex-col items-center">
+                <span className={`text-[17px] font-bold leading-snug tabular-nums ${on || day === todayKey ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-slate-100'}`}>
+                  {parseDateKey(day).getDate()}
                 </span>
-                <span className="text-xl font-bold tabular-nums">
-                  {day.getDate()}
+                <span className={`text-xs font-medium ${on ? 'text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-400'}`}>
+                  {format(day, { weekday: 'short' }).replace('.', '')}
                 </span>
-                {isToday && !active && (
-                  <div className="w-1 h-1 bg-blue-500 rounded-full mt-1" />
-                )}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Desktop View: 7 Days */}
-        <div className="hidden sm:flex w-full justify-between gap-2">
-          {desktopDays.map(day => {
-            const active = sameDay(day, selectedDate)
-            return (
-              <button
-                key={day.toDateString()}
-                onClick={() => onChange(day)}
-                className={`flex-1 flex flex-col items-center justify-center py-4 rounded-[24px] border ${
-                  active
-                    ? 'bg-blue-600 border-blue-600 text-white shadow-md'
-                    : 'bg-white border-slate-100 text-slate-500 hover:border-slate-300'
-                }`}
-              >
-                <span className="text-[10px] font-bold uppercase tracking-widest mb-1">{day.toLocaleDateString(appLocale(), { weekday: 'short' })}</span>
-                <span className="text-lg font-bold">{day.getDate()}</span>
-              </button>
-            )
-          })}
-        </div>
+              </span>
+            </button>
+          )
+        })}
       </div>
 
       <input
         ref={dateInputRef}
         type="date"
-        value={toLocalDateKey(selectedDate)}
-        onChange={e => { if (e.target.value) onChange(parseDateKey(e.target.value)) }}
+        tabIndex={-1}
+        aria-hidden="true"
+        value={selectedKey}
+        onChange={e => { if (e.target.value) pick(e.target.value) }}
         className="sr-only"
       />
     </div>
