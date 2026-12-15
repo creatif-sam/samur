@@ -11,7 +11,7 @@ import { ArrowLeft, CalendarDays, Flag, Loader2, Lock, Target, Users } from 'luc
 import { createClient } from '@/lib/supabase/client'
 import { daysBetween, toLocalDateKey } from '@/lib/dates'
 import { dueDate, isOverdue } from '@/lib/goals'
-import { GoalCard, type EnhancedGoal } from '@/components/goals/GoalList'
+import { GoalCard, type EnhancedGoal } from '@/components/goals/GoalCard'
 import { NewGoalForm, type GoalCategory } from '@/components/goals/NewGoalForm'
 import type { Role } from '@/lib/roles'
 import type { Vision } from '@/app/protected/goals/page'

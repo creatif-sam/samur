@@ -169,7 +169,7 @@ function DebtCard({ debt, status, format, onEdit, onPay }: {
   const due = status.daysToDue
   const dueChip = due === null ? null
     : due < 0 ? { text: tr('Overdue by {n} {n:day|days}', { n: -due }), tone: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300' }
-    : due === 0 ? { text: tr('Due today'), tone: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' }
+    : due === 0 ? { text: tr('Payment due today'), tone: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' }
     : due <= 7 ? { text: tr('Due in {n} {n:day|days}', { n: due }), tone: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' }
     : { text: tr('Due {date}', { date: dayLabel(status.nextDue!) }), tone: 'bg-muted text-muted-foreground' }
 

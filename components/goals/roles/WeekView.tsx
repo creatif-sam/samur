@@ -2,12 +2,14 @@
 
 import { useTranslation } from '@/contexts/TranslationContext'
 import { trNow } from '@/lib/i18n'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import Link from 'next/link'
 import { toast } from 'sonner'
-import { CalendarPlus, Check, ChevronLeft, ChevronRight, Loader2, Plus, Trash2 } from 'lucide-react'
+import { CalendarPlus, Check, ChevronLeft, ChevronRight, Loader2, Plus, Target, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { Goal } from '@/lib/types'
-import { HelpTip } from '@/components/ui/help-tip'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import ScheduleGoalDialog from '@/components/goals/ScheduleGoalDialog'
 import { addDays, toLocalDateKey } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -18,6 +20,9 @@ type RoleGoal = Goal & { role_id?: string | null }
 
 // Covey's "sharpen the saw": renewal of body, mind, heart and spirit, kept apart from the roles
 const SAW = { id: 'saw', name: 'Sharpen the saw', emoji: '🪚', color: '#0d9488' }
+const SESSIONS = [1, 2, 3, 4, 5, 6, 7]
+
+interface Section { id: string; name: string; emoji: string; color: string; roleId: string | null }
 
 interface Props {
   userId: string
@@ -28,9 +33,12 @@ interface Props {
   // Rocks can be loaded by the caller (previews); otherwise they come from the database
   initialRocks?: WeeklyRock[]
   initialWeek?: string   // the Sunday to open on (the weekly review opens on the coming week)
+  columns?: boolean      // roles side by side on a computer, where the page is wide enough
 }
 
-export default function WeekView({ userId, ready, roles, categories = [], goals, initialRocks, initialWeek }: Props) {
+// The big rocks of one week. Only roles with a rock take up room; the others wait as a row of
+// chips, and everything about one rock (sessions, time, removing it) is in its sheet.
+export default function WeekView({ userId, ready, roles, categories = [], goals, initialRocks, initialWeek, columns }: Props) {
   const { tr } = useTranslation()
   const thisWeek = weekStart(toLocalDateKey(new Date()))
   const [week, setWeek] = useState(initialWeek ?? thisWeek)
@@ -38,6 +46,8 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
   const [loading, setLoading] = useState(!initialRocks)
   const [carry, setCarry] = useState<WeeklyRock[]>([])
   const [scheduling, setScheduling] = useState<WeeklyRock | null>(null)
+  const [adding, setAdding] = useState<Section | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
 
   // Roles in category order (A, B, C…), the same as the Roles tab
   const active = useMemo(() => groupRolesByCategory(sortRoles(roles.filter(r => !r.is_archived)), categories).flatMap(g => g.roles), [roles, categories])
@@ -144,69 +154,109 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
     )
   }
 
-  const sections = [
+  const sections: Section[] = [
     ...active.map(r => ({ id: r.id, name: r.name, emoji: r.emoji ?? '🎯', color: r.color, roleId: r.id as string | null })),
-    { ...SAW, roleId: null as string | null },
+    { ...SAW, roleId: null },
   ]
+  const rocksOf = (s: Section) => rocks.filter(r => (r.role_id ?? null) === s.roleId)
+  const filled = sections.filter(s => rocksOf(s).length > 0)
+  const empty = sections.filter(s => rocksOf(s).length === 0)
+  const opened = shownRocks.find(r => r.id === openId)
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 p-4 text-white">
-        <div className="flex items-center justify-between gap-2">
-          <button onClick={() => setWeek(w => addDays(w, -7))} aria-label={tr('Previous week')} className="grid h-9 w-9 place-items-center rounded-full bg-white/10"><ChevronLeft className="h-4 w-4" /></button>
-          <div className="text-center">
-            <p className="text-[10px] font-black uppercase tracking-widest text-white/60">{week === thisWeek ? tr('This week') : week < thisWeek ? tr('Past week') : tr('Coming week')}</p>
-            <p className="text-sm font-bold">{weekLabel(week)}</p>
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold leading-tight tracking-tight">{week === thisWeek ? tr('This week') : week < thisWeek ? tr('Past week') : tr('Coming week')}</h2>
+            <p className="text-[13px] text-muted-foreground">
+              {weekLabel(week)}{total > 0 && <> · {tr('{done} of {total} done', { done: done, total: total })}</>}
+            </p>
           </div>
-          <button onClick={() => setWeek(w => addDays(w, 7))} aria-label={tr('Next week')} className="grid h-9 w-9 place-items-center rounded-full bg-white/10"><ChevronRight className="h-4 w-4" /></button>
+          <button onClick={() => setWeek(w => addDays(w, -7))} aria-label={tr('Previous week')} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted/60 hover:bg-muted"><ChevronLeft className="h-5 w-5" /></button>
+          <button onClick={() => setWeek(w => addDays(w, 7))} aria-label={tr('Next week')} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted/60 hover:bg-muted"><ChevronRight className="h-5 w-5" /></button>
         </div>
-        <div className="mt-3 flex items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full rounded-full bg-amber-300 transition-all" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+        {total > 0 && (
+          <div className="h-1 overflow-hidden rounded-full bg-foreground/10">
+            <div className="h-full rounded-full bg-violet-600 transition-all" style={{ width: `${(done / total) * 100}%` }} />
           </div>
-          <span className="text-xs font-bold tabular-nums text-white/80">{tr('{done} of {total} done', { done: done, total: total })}</span>
-        </div>
-        <p className="mt-2 flex items-center gap-1 text-[11px] leading-snug text-white/70">
-          {tr('Put first things first: pick one or two big rocks per role, then book time for them.')}
-          <HelpTip topic="goals.week" align="right" tone="onDark" className="-my-1" />
-        </p>
+        )}
+        {week !== thisWeek && !initialWeek && (
+          <button onClick={() => setWeek(thisWeek)} className="text-sm font-semibold text-violet-700 dark:text-violet-300">{tr('Back to this week')}</button>
+        )}
       </div>
 
-      {week !== thisWeek && (
-        <button onClick={() => setWeek(thisWeek)} className="text-xs font-bold text-violet-600 dark:text-violet-400">{tr('Back to this week')}</button>
-      )}
-
-      {carry.length > 0 && (
-        <div className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-2.5 dark:border-violet-900 dark:bg-violet-950/30">
-          <p className="flex-1 text-xs font-medium">{tr('{carryCount} big {carryCount:rock|rocks} from last week {carryCount:is|are} unfinished.', { carryCount: carry.length })}</p>
-          <button onClick={carryForward} className="shrink-0 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-bold text-white">{tr('Bring forward')}</button>
+      {carry.length > 0 && !loading && (
+        <div className="flex min-h-11 items-center gap-3 text-sm">
+          <p className="min-w-0 flex-1 text-muted-foreground">{tr('{carryCount} big {carryCount:rock|rocks} from last week {carryCount:is|are} unfinished.', { carryCount: carry.length })}</p>
+          <button onClick={carryForward} className="h-9 shrink-0 rounded-full bg-violet-100 px-3.5 text-[13px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">{tr('Bring forward')}</button>
         </div>
-      )}
-
-      {active.length === 0 && (
-        <p className="rounded-2xl bg-muted/40 p-4 text-sm text-muted-foreground">{tr('Add your roles in the Roles tab first; each one gets its own big rocks here.')}</p>
       )}
 
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
       ) : (
-        <div className="space-y-3">
-          {sections.map(s => (
-            <RoleWeek
-              key={s.id}
-              section={s}
-              rocks={rocks.filter(r => (r.role_id ?? null) === s.roleId)}
-              goals={s.roleId ? goals.filter(g => g.role_id === s.roleId && g.status !== 'done' && g.owner_id === userId) : []}
-              goalById={goalById}
-              onAdd={(text, goalId, target) => add(s.roleId, text, goalId, target)}
-              onToggle={toggle}
-              onTarget={setTarget}
-              onRemove={remove}
-              onSchedule={setScheduling}
-              progress={progress}
-            />
-          ))}
-        </div>
+        <>
+          {filled.length > 0 && (
+            <div className={cn('grid gap-x-10 gap-y-5', columns && filled.length > 1 && 'lg:grid-cols-2')}>
+              {filled.map(s => (
+                <section key={s.id} className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-muted-foreground">{s.emoji} {tr(s.name)}</h3>
+                    <button onClick={() => setAdding(s)} aria-label={tr('Add a big rock for {name}', { name: tr(s.name) })} className="-mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><Plus className="h-4 w-4" /></button>
+                  </div>
+                  <ul>
+                    {rocksOf(s).map(r => (
+                      <li key={r.id}>
+                        <RockLine rock={r} color={s.color} progress={progress[r.id]} goal={r.goal_id ? goalById[r.goal_id] : undefined}
+                          onToggle={() => toggle(r)} onOpen={() => setOpenId(r.id)} onSchedule={() => setScheduling(r)} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+
+          {active.length === 0 && <p className="text-sm text-muted-foreground">{tr('Add your roles in the Roles tab first; each one gets its own big rocks here.')}</p>}
+
+          {empty.length > 0 && (
+            <section>
+              {total === 0
+                ? <p className="mb-3 text-[15px] font-semibold">{tr('Choose one or two big rocks for each role.')}</p>
+                : <h3 className="mb-2.5 text-[13px] font-semibold text-muted-foreground">{tr('No big rock yet')}</h3>}
+              <div className="flex flex-wrap gap-2">
+                {empty.map(s => (
+                  <button key={s.id} onClick={() => setAdding(s)} aria-label={tr('Add a big rock for {name}', { name: tr(s.name) })} className="flex h-10 max-w-full items-center gap-1.5 rounded-full bg-muted/60 pl-3.5 pr-3 text-[13px] font-semibold hover:bg-muted">
+                    <span className="truncate">{s.emoji} {tr(s.name)}</span><Plus className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      {adding && (
+        <AddRock
+          section={adding}
+          goals={adding.roleId ? goals.filter(g => g.role_id === adding.roleId && g.status !== 'done' && g.owner_id === userId && !rocks.some(r => r.goal_id === g.id)) : []}
+          onClose={() => setAdding(null)}
+          onAdd={(text, goalId, target) => add(adding.roleId, text, goalId, target)}
+        />
+      )}
+
+      {opened && (
+        <RockSheet
+          rock={opened}
+          section={sections.find(s => s.roleId === (opened.role_id ?? null)) ?? { ...SAW, roleId: null }}
+          goal={opened.goal_id ? goalById[opened.goal_id] : undefined}
+          progress={progress[opened.id]}
+          onClose={() => setOpenId(null)}
+          onTarget={n => setTarget(opened, n)}
+          onSchedule={() => setScheduling(opened)}
+          onRemove={() => remove(opened)}
+        />
       )}
 
       {scheduling && (
@@ -227,113 +277,158 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
   )
 }
 
-function RoleWeek({ section, rocks, goals, goalById, onAdd, onToggle, onTarget, onRemove, onSchedule, progress }: {
-  section: { id: string; name: string; emoji: string; color: string; roleId: string | null }
-  rocks: WeeklyRock[]
+type Progress = RockProgress[string] | undefined
+
+function RockLine({ rock, color, progress, goal, onToggle, onOpen, onSchedule }: {
+  rock: WeeklyRock
+  color: string
+  progress: Progress
+  goal?: RoleGoal
+  onToggle: () => void
+  onOpen: () => void
+  onSchedule: () => void
+}) {
+  const { tr } = useTranslation()
+  const target = rockTarget(rock)
+  const booked = progress?.booked ?? 0
+  const details = [
+    target > 1 ? tr('{done} of {target} sessions', { done: Math.min(progress?.done ?? 0, target), target }) : null,
+    booked >= target ? tr('Booked') : booked > 0 ? tr('{n} booked', { n: booked }) : null,
+    goal && goal.title !== rock.text ? tr(goal.title) : null,
+  ].filter(Boolean)
+
+  return (
+    <div className="-mx-2 flex items-center gap-1 rounded-2xl hover:bg-muted/50">
+      <button role="checkbox" aria-checked={rock.done} aria-label={rock.text} onClick={onToggle} className="grid h-12 w-11 shrink-0 place-items-center">
+        <span className={cn('grid h-6 w-6 place-items-center rounded-lg border-2', rock.done ? 'border-transparent' : 'border-muted-foreground/40')} style={rock.done ? { backgroundColor: color } : undefined}>
+          {rock.done && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
+        </span>
+      </button>
+      <button onClick={onOpen} aria-haspopup="dialog" className="min-w-0 flex-1 py-2.5 text-left">
+        <span className={cn('line-clamp-2 text-[15px] leading-snug', rock.done && 'text-muted-foreground line-through')}>{rock.text}</span>
+        {!rock.done && details.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{details.join(' · ')}</span>}
+      </button>
+      {!rock.done && booked < target && (
+        <button onClick={onSchedule} aria-label={tr('Book time for {text}', { text: rock.text })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+          <CalendarPlus className="h-[18px] w-[18px]" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+// How many times this week: one tap on a number
+function SessionPicker({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const { tr } = useTranslation()
+  return (
+    <div>
+      <p className="mb-2 text-[13px] font-semibold text-muted-foreground">{tr('Sessions this week')}</p>
+      <div className="grid grid-cols-7 gap-1.5">
+        {SESSIONS.map(n => (
+          <button key={n} type="button" onClick={() => onChange(n)} aria-pressed={value === n}
+            className={cn('h-10 rounded-full text-sm font-semibold transition', value === n ? 'bg-violet-600 text-white' : 'bg-muted/60 hover:bg-muted')}>
+            {n}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function RockSheet({ rock, section, goal, progress, onClose, onTarget, onSchedule, onRemove }: {
+  rock: WeeklyRock
+  section: Section
+  goal?: RoleGoal
+  progress: Progress
+  onClose: () => void
+  onTarget: (n: number) => void
+  onSchedule: () => void
+  onRemove: () => void
+}) {
+  const { tr } = useTranslation()
+  const leave = (then: () => void) => () => { onClose(); then() }
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <DialogDescription className="text-[13px]">{section.emoji} {tr(section.name)}</DialogDescription>
+          <DialogTitle className="mt-1 text-xl font-bold leading-tight tracking-tight">{rock.text}</DialogTitle>
+          {!!progress?.booked && <p className="mt-1 text-[13px] text-muted-foreground">{tr('{done} of {target} sessions done · {booked} booked', { done: Math.min(progress.done, rockTarget(rock)), target: rockTarget(rock), booked: progress.booked })}</p>}
+        </div>
+        <button onClick={onClose} aria-label={tr('Close')} className="-mr-2 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-5 w-5" /></button>
+      </div>
+      {goal && (
+        <Link href={`/protected/goals/${goal.id}`} className="flex min-h-11 items-center gap-2.5 text-[15px] hover:underline">
+          <Target className="h-[18px] w-[18px] shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{tr(goal.title)}</span><ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </Link>
+      )}
+      <SessionPicker value={rockTarget(rock)} onChange={onTarget} />
+      <div className="grid grid-cols-2 gap-2.5">
+        <button onClick={leave(onSchedule)} className="flex h-12 items-center justify-center gap-1.5 rounded-full bg-violet-100 px-2 text-sm font-semibold text-violet-700 hover:bg-violet-200/70 dark:bg-violet-950 dark:text-violet-300">
+          <CalendarPlus className="h-4 w-4 shrink-0" />{' '}{tr('Book time')}
+        </button>
+        <button onClick={leave(onRemove)} className="flex h-12 items-center justify-center gap-1.5 rounded-full bg-muted px-2 text-sm font-semibold text-red-600 hover:bg-muted/70 dark:text-red-400">
+          <Trash2 className="h-4 w-4 shrink-0" />{' '}{tr('Remove')}
+        </button>
+      </div>
+    </BottomSheet>
+  )
+}
+
+function AddRock({ section, goals, onClose, onAdd }: {
+  section: Section
   goals: RoleGoal[]
-  goalById: Record<string, RoleGoal>
-  onAdd: (text: string, goalId: string | null, target?: number) => Promise<boolean>
-  onToggle: (rock: WeeklyRock) => void
-  onTarget: (rock: WeeklyRock, target: number) => void
-  onRemove: (rock: WeeklyRock) => void
-  onSchedule: (rock: WeeklyRock) => void
-  progress: RockProgress
+  onClose: () => void
+  onAdd: (text: string, goalId: string | null, target: number) => Promise<boolean>
 }) {
   const { tr } = useTranslation()
   const [text, setText] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [goalId, setGoalId] = useState<string | null>(null)
   const [target, setTarget] = useState(1)
+  const [busy, setBusy] = useState(false)
   const isSaw = section.roleId === null
-  // Goals of this role not already a rock this week, offered as one-tap rocks
-  const used = new Set(rocks.map(r => r.goal_id).filter(Boolean))
-  const fromGoals = goals.filter(g => !used.has(g.id)).slice(0, 3)
 
-  const submit = async (value: string, goalId: string | null = null) => {
+  async function submit(e: FormEvent) {
+    e.preventDefault()
     setBusy(true)
-    const ok = await onAdd(value, goalId, goalId ? 1 : target)
+    const ok = await onAdd(text, goalId, target)
     setBusy(false)
-    if (ok) { setText(''); setAdding(false); setTarget(1) }
+    if (ok) onClose()
   }
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-3">
-      <div className="flex items-center gap-2">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-base" style={{ backgroundColor: `${section.color}22` }}>{section.emoji}</span>
-        <h4 className="min-w-0 flex-1 truncate text-sm font-black">{tr(section.name)}</h4>
-        {rocks.length > 0 && <span className="text-[11px] font-bold text-muted-foreground">{rocks.filter(r => r.done).length}/{rocks.length}</span>}
-      </div>
-      {isSaw && rocks.length === 0 && (
-        <p className="mt-1.5 text-[11px] text-muted-foreground">{tr('Renewal for body, mind, heart and spirit: rest, exercise, reading, prayer, time with friends.')}</p>
-      )}
-
-      {rocks.length > 0 && (
-        <ul className="mt-2 space-y-0.5">
-          {rocks.map(r => (
-            <li key={r.id} className="group flex items-center gap-2 rounded-xl px-1 py-1">
-              <button role="checkbox" aria-checked={r.done} aria-label={r.text} onClick={() => onToggle(r)}
-                className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition', r.done ? 'border-transparent text-white' : 'border-muted-foreground/40')}
-                style={r.done ? { backgroundColor: section.color } : undefined}>
-                {r.done && <Check className="h-3 w-3" strokeWidth={3} />}
-              </button>
-              <span className="min-w-0 flex-1">
-                <span className={cn('block text-sm leading-snug', r.done && 'text-muted-foreground line-through')}>{r.text}</span>
-                {r.goal_id && goalById[r.goal_id] && r.text !== goalById[r.goal_id].title && (
-                  <span className="block truncate text-[10px] text-muted-foreground">🎯 {tr(goalById[r.goal_id].title)}</span>
-                )}
-                {!r.done && (
-                  <span className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
-                    <select value={rockTarget(r)} onChange={e => onTarget(r, Number(e.target.value))} aria-label={tr('Sessions this week')} title={tr('Sessions this week')}
-                      className="rounded-md border border-border bg-transparent px-0.5 py-px text-[10px] font-bold outline-none">
-                      {[1, 2, 3, 4, 5, 6, 7].map(n => <option key={n} value={n}>{n}×</option>)}
-                    </select>
-                    {rockTarget(r) > 1
-                      ? tr('{done} of {target} sessions done · {booked} booked', { done: Math.min(progress[r.id]?.done ?? 0, rockTarget(r)), target: rockTarget(r), booked: progress[r.id]?.booked ?? 0 })
-                      : tr('one session')}
-                  </span>
-                )}
-              </span>
-              {!r.done && (progress[r.id]?.booked ?? 0) >= rockTarget(r) && (
-                <button onClick={() => onSchedule(r)} title={tr('Book more time')} className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                  {tr('Scheduled ✓')}
-                </button>
-              )}
-              {!r.done && (progress[r.id]?.booked ?? 0) < rockTarget(r) && (
-                <button onClick={() => onSchedule(r)} aria-label={tr('Book time for {text}', { text: r.text })} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
-                  <CalendarPlus className="h-4 w-4" />
-                </button>
-              )}
-              <button onClick={() => onRemove(r)} aria-label={tr('Remove {text}', { text: r.text })} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground/60 hover:bg-muted hover:text-red-600">
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {adding ? (
-        <form onSubmit={e => { e.preventDefault(); void submit(text) }} className="mt-2 flex gap-2">
-          <input autoFocus value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder={isSaw ? tr('e.g. Run three times') : tr('The most important thing this week')}
-            className="min-w-0 flex-1 rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm outline-none focus:border-violet-400" />
-          <select value={target} onChange={e => setTarget(Number(e.target.value))} aria-label={tr('Sessions this week')} title={tr('Sessions this week')}
-            className="shrink-0 rounded-xl border border-border bg-muted/30 px-1.5 text-xs font-bold outline-none">
-            {[1, 2, 3, 4, 5, 6, 7].map(n => <option key={n} value={n}>{n}×</option>)}
-          </select>
-          <button type="submit" disabled={busy || !text.trim()} className="shrink-0 rounded-xl px-3 text-xs font-bold text-white disabled:opacity-50" style={{ backgroundColor: section.color }}>{tr('Add')}</button>
-          <button type="button" onClick={() => { setAdding(false); setText('') }} className="shrink-0 px-1 text-xs font-semibold text-muted-foreground">{tr('Cancel')}</button>
-        </form>
-      ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <button onClick={() => setAdding(true)} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold hover:bg-muted" style={{ color: section.color }}>
-            <Plus className="h-3.5 w-3.5" />{' '}{tr('Big rock')}
+    <Dialog open onOpenChange={o => { if (!o && !busy) onClose() }}>
+      <DialogContent className="rounded-[28px] p-5 sm:max-w-md sm:p-6 [&>*]:min-w-0">
+        <DialogHeader className="pr-6 text-left">
+          <DialogTitle className="text-xl font-bold tracking-tight">{section.emoji} {tr(section.name)}</DialogTitle>
+          <DialogDescription className="text-[13px]">
+            {isSaw ? tr('Renewal for body, mind, heart and spirit: rest, exercise, reading, prayer, time with friends.') : tr('The most important thing this week')}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-5">
+          <input autoFocus value={text} onChange={e => { setText(e.target.value); if (!e.target.value) setGoalId(null) }} maxLength={200} aria-label={tr('Big rock')}
+            placeholder={isSaw ? tr('e.g. Run three times') : tr('Big rock')} className="h-12 w-full rounded-2xl bg-muted/60 px-4 text-base outline-none focus:ring-2 focus:ring-violet-400" />
+          {goals.length > 0 && (
+            <div>
+              <p className="mb-1 text-[13px] font-semibold text-muted-foreground">{tr('Or choose a goal')}</p>
+              <ul className="max-h-44 overflow-y-auto">
+                {goals.map(g => (
+                  <li key={g.id}>
+                    <button type="button" onClick={() => { setText(g.title); setGoalId(g.id) }} aria-pressed={goalId === g.id} className="flex min-h-11 w-full items-center gap-2.5 text-left text-[15px]">
+                      <Target className="h-[18px] w-[18px] shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{tr(g.title)}</span>
+                      {goalId === g.id && <Check className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <SessionPicker value={target} onChange={setTarget} />
+          <button type="submit" disabled={busy || !text.trim()} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-violet-600 text-sm font-semibold text-white disabled:opacity-40">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}{tr('Add')}
           </button>
-          {fromGoals.map(g => (
-            <button key={g.id} onClick={() => submit(g.title, g.id)} disabled={busy} className="max-w-[12rem] truncate rounded-full bg-muted/70 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
-              + 🎯 {tr(g.title)}
-            </button>
-          ))}
-        </div>
-      )}
-    </section>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

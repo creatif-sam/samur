@@ -1,16 +1,10 @@
 'use client'
 
-import { appLocale, trNow } from '@/lib/i18n'
+import { appLocale } from '@/lib/i18n'
 import { useTranslation } from '@/contexts/TranslationContext'
-import { JSX, useEffect, useMemo, useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { Goal } from '@/lib/types'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   Select,
   SelectContent,
@@ -35,16 +29,13 @@ import {
   Plus,
   CheckCircle2,
   Circle,
-  Ban,
   CalendarPlus,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import confetti from 'canvas-confetti'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
-import { NewGoalForm } from './NewGoalForm'
 import ScheduleGoalDialog from './ScheduleGoalDialog'
-import { dueDate, isOverdue as goalIsOverdue, sortGoals, statusForProgress } from '@/lib/goals'
+import { dueDate, isOverdue as goalIsOverdue, statusForProgress } from '@/lib/goals'
+import { changeGoalStatus, saveGoalProgress } from '@/lib/goalStatus'
 
 const PROGRESS_STEPS = [0, 25, 50, 75, 100]
 
@@ -53,226 +44,7 @@ type EnhancedGoal = Goal & {
   goal_categories?: { name: string; color: string; emoji: string } | null
 }
 
-interface GoalListProps {
-  goals: EnhancedGoal[]
-  visions: any[]
-  categories: any[]
-  currentUserId: string | null
-  onUpdated: (goal: Goal) => void
-  onDeleted: (id: string) => void
-}
-
 export type { EnhancedGoal }
-
-export function GoalList({
-  goals,
-  visions,
-  categories,
-  currentUserId,
-  onUpdated,
-  onDeleted
-}: GoalListProps) {
-  const { tr } = useTranslation()
-  const [editingGoal, setEditingGoal] = useState<EnhancedGoal | null>(null)
-  const [goalToDelete, setGoalToDelete] = useState<EnhancedGoal | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
-
-  const supabase = createClient()
-
-  const groupedGoals = useMemo(() => {
-    const groups: Record<string, { key: string; vision: any; items: EnhancedGoal[]; avgProgress: number }> = {}
-    goals.forEach((goal) => {
-      const vId = goal.vision_id || 'unlinked'
-      if (!groups[vId]) {
-        groups[vId] = {
-          key: vId,
-          vision: goal.visions || { title: trNow('General Strategy'), color: '#94a3b8', emoji: '🎯' },
-          items: [],
-          avgProgress: 0
-        }
-      }
-      groups[vId].items.push(goal)
-    })
-
-    Object.keys(groups).forEach(key => {
-      const total = groups[key].items.reduce((acc, curr) => acc + (curr.progress || 0), 0)
-      groups[key].avgProgress = Math.round(total / groups[key].items.length)
-      groups[key].items = sortGoals(groups[key].items)
-    })
-
-    return Object.values(groups)
-  }, [goals])
-
-  const triggerCelebration = (color: string) => {
-    confetti({
-      particleCount: 80,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: [color, '#ffffff']
-    })
-  }
-
-  async function handleConfirmDelete() {
-    if (!goalToDelete) return
-    setIsDeleting(true)
-    try {
-      const { error } = await supabase.from('goals').delete().eq('id', goalToDelete.id)
-      if (error) {
-        toast.error(tr('Couldn\'t delete the goal'))
-        return
-      }
-      onDeleted(goalToDelete.id)
-      setGoalToDelete(null)
-    } finally {
-      setIsDeleting(false)
-    }
-  }
-
-  if (!goals.length) return (
-    <div className="rounded-[24px] border border-dashed border-muted-foreground/30 p-12 text-center">
-      <div className="text-3xl mb-3">🎯</div>
-      <p className="text-sm font-semibold text-muted-foreground">{tr('No goals in this period')}</p>
-      <p className="text-xs text-muted-foreground mt-1">{tr('Adjust the time filter or add a new goal')}</p>
-    </div>
-  )
-
-  return (
-    <div className="space-y-6 pb-24">
-      {groupedGoals.map(({ key, vision, items, avgProgress }) => (
-        <div key={key} className="space-y-3">
-          {/* Section header — home page card style */}
-          <div className="rounded-[24px] bg-card dark:bg-zinc-900/50 border border-border/50 shadow-sm p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <div
-                className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center text-2xl"
-                style={{ backgroundColor: `${vision.color}22` }}
-              >
-                {avgProgress === 100 ? '🏆' : (vision.emoji || '🎯')}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  {tr('{itemsCount} {itemsCount:goal|goals} · {length} done', { itemsCount: items.length, length: items.filter(g => g.status === 'done').length })}
-                </p>
-                <h2 className="text-base font-black truncate">{tr(vision.title)}</h2>
-              </div>
-              <span className="text-xl font-black flex-shrink-0" style={{ color: vision.color }}>
-                {avgProgress}%
-              </span>
-            </div>
-            <div className="relative h-2 w-full bg-secondary dark:bg-zinc-800 rounded-full overflow-hidden">
-              <div
-                className="h-full transition-all duration-500 ease-out rounded-full"
-                style={{ width: `${avgProgress}%`, backgroundColor: vision.color }}
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-3 ml-5 pl-4 border-l-2" style={{ borderColor: `${vision.color}55` }}>
-            {items.map((goal) => (
-              <GoalCard
-                key={goal.id}
-                goal={goal}
-                canManage={!goal.owner_id || goal.owner_id === currentUserId}
-                onUpdated={(updatedGoal) => {
-                  onUpdated(updatedGoal)
-                  if (updatedGoal.status === 'done') {
-                    const group = groupedGoals.find(g => g.key === key)
-                    if (group && group.items.every(i => i.id === updatedGoal.id ? true : i.status === 'done')) {
-                      triggerCelebration(vision.color)
-                    }
-                  }
-                }}
-                onEditInitiated={() => setEditingGoal(goal)}
-                onDeleteInitiated={() => setGoalToDelete(goal)}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
-
-      {/* Edit Goal Dialog */}
-      <Dialog open={!!editingGoal} onOpenChange={(open) => !open && setEditingGoal(null)}>
-        <DialogContent className="sm:max-w-[500px] p-6 gap-6 outline-none rounded-[32px]">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-black uppercase italic tracking-tight">
-              {tr('Edit Goal')}
-            </DialogTitle>
-          </DialogHeader>
-
-          {editingGoal && (
-            <NewGoalForm
-              key={editingGoal.id}
-              initialData={editingGoal}
-              visions={visions}
-              categories={categories}
-              onCreated={(updated) => {
-                onUpdated(updated)
-                setEditingGoal(null)
-              }}
-              onCancel={() => setEditingGoal(null)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      {/* Delete Confirmation Dialog */}
-<Dialog open={!!goalToDelete} onOpenChange={(open) => !open && !isDeleting && setGoalToDelete(null)}>
-  <DialogContent className="max-w-[380px] p-6 outline-none rounded-[32px] border-none shadow-2xl overflow-hidden">
-    {/* CSS for the Pulsing Effect */}
-    <style jsx global>{`
-      @keyframes shadow-pulse {
-        0% { box-shadow: 0 0 0 0px rgba(239, 68, 68, 0.4); }
-        70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
-        100% { box-shadow: 0 0 0 0px rgba(239, 68, 68, 0); }
-      }
-      .animate-danger-pulse {
-        animation: shadow-pulse 2s infinite;
-      }
-    `}</style>
-
-    <div className="flex flex-col items-center text-center space-y-4">
-      <div className="w-14 h-14 bg-destructive/10 rounded-full flex items-center justify-center">
-        <Trash2 className="w-7 h-7 text-destructive" />
-      </div>
-
-      <DialogHeader>
-        <DialogTitle className="text-xl font-black uppercase italic tracking-tight">
-          {tr('Confirm Delete')}
-        </DialogTitle>
-      </DialogHeader>
-
-      <p className="text-sm text-muted-foreground leading-relaxed px-2">
-        {tr('Are you sure you want to delete')}{' '}<span className="font-bold text-foreground">"{tr(goalToDelete?.title ?? '')}"</span>{tr('? This action is permanent.')}
-      </p>
-
-      <div className="flex w-full gap-3 pt-2">
-        <Button
-          variant="outline"
-          className="flex-1 rounded-2xl font-bold uppercase text-[10px] tracking-widest border-muted hover:bg-secondary"
-          onClick={() => setGoalToDelete(null)}
-          disabled={isDeleting}
-        >
-          {tr('Cancel')}
-        </Button>
-        <Button
-          variant="destructive"
-          className={cn(
-            "flex-1 rounded-2xl font-black uppercase text-[10px] tracking-widest transition-all",
-            !isDeleting && "animate-danger-pulse shadow-lg shadow-destructive/20"
-          )}
-          onClick={handleConfirmDelete}
-          disabled={isDeleting}
-        >
-          {isDeleting ? tr('Deleting...') : tr('Delete')}
-        </Button>
-      </div>
-    </div>
-  </DialogContent>
-</Dialog>
-    </div>
-  )
-}
 
 export function GoalCard({
   goal,
@@ -365,61 +137,17 @@ export function GoalCard({
     await saveProgress(pct, statusForProgress(pct, goal.status))
   }
 
-  async function saveProgress(progress: number, status: Goal['status']) {
-    const { data, error } = await supabase
-      .from('goals')
-      .update({ progress, status })
-      .eq('id', goal.id)
-      .select('*, visions(*), goal_categories(*)')
-      .single()
-    if (error || !data) {
-      toast.error(tr('Couldn\'t update the goal'))
-      return
-    }
-    onUpdated(data)
-    if (status !== goal.status) notifyPartner(status)
+  async function saved(update: Promise<Goal | null>) {
+    const updated = await update
+    if (updated) onUpdated(updated)
+    else toast.error(tr('Couldn\'t update the goal'))
   }
+  const saveProgress = (progress: number, status: Goal['status']) => saved(saveGoalProgress(supabase, goal, progress, status))
 
   // Manual progress for goals without milestones
   const setManualProgress = (progress: number) => saveProgress(progress, statusForProgress(progress, goal.status))
 
-  // Changing the status keeps real progress: milestones decide it when there are any
-  async function updateStatus(newStatus: Goal['status']) {
-    let progress = goal.progress ?? 0
-    if (newStatus === 'done') {
-      progress = 100
-    } else {
-      const { data: ms } = await supabase.from('goal_milestones').select('is_done').eq('goal_id', goal.id)
-      if (ms && ms.length > 0) progress = Math.round((ms.filter(m => m.is_done).length / ms.length) * 100)
-      else if (newStatus === 'to_do') progress = 0
-      if (progress >= 100) progress = ms && ms.length > 0 ? progress : 75 // reopening a finished goal
-    }
-    await saveProgress(progress, newStatus)
-  }
-
-  // Tell the other person on a shared goal when it starts or finishes
-  async function notifyPartner(newStatus: Goal['status']) {
-    if (newStatus !== 'done' && newStatus !== 'doing') return
-    if (goal.visibility !== 'shared' || !goal.partner_id) return
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    const target = user.id === goal.owner_id ? goal.partner_id : goal.owner_id
-    if (!target || target === user.id) return
-
-    const { data: profile } = await supabase.from('profiles').select('name').eq('id', user.id).maybeSingle()
-    const who = profile?.name || 'Your partner'
-    fetch('/api/notifications/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        targetUserId: target,
-        type: 'goal_progress',
-        title: 'Partner Goal Progress',
-        body: newStatus === 'done' ? `${who} completed: ${goal.title}! 🎯` : `${who} is working on: ${goal.title}`,
-        url: `/protected/goals/${goal.id}`,
-      }),
-    }).catch(err => console.error('Failed to send partner notification:', err))
-  }
+  const updateStatus = (status: Goal['status']) => saved(changeGoalStatus(supabase, goal, status))
 
   const doneCount = milestones.filter(m => m.is_done).length
 

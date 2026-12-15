@@ -6,23 +6,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Goal } from '@/lib/types'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Plus,
-  Target,
-  Users,
-} from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { NewGoalForm, GoalCategory } from '@/components/goals/NewGoalForm'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { GoalList } from '@/components/goals/GoalList'
+import GoalsTab from '@/components/goals/GoalsTab'
 import { GoalsOverview } from '@/components/goals/GoalsOverview'
 import LifeStatementCard from '@/components/goals/LifeStatementCard'
 import RolesView, { RolesHeaderActions, type RolePanel } from '@/components/goals/roles/RolesView'
 import WeekView from '@/components/goals/roles/WeekView'
 import { cn } from '@/lib/utils'
-import { dueDate, inPeriod, isOverdue } from '@/lib/goals'
+import type { GoalPeriod } from '@/lib/goals'
 import { groupRolesByCategory, loadCategories, loadRoles, sortRoles, type Role, type RoleCategory } from '@/lib/roles'
-
-type GoalView = 'weekly' | 'monthly' | 'quarterly' | 'yearly'
 
 export interface Vision {
   id: string
@@ -53,12 +47,17 @@ export default function GoalsPage() {
   const [loading, setLoading] = useState(true)
   const [showNew, setShowNew] = useState(false)
   const [newGoalRole, setNewGoalRole] = useState<string | undefined>(undefined)
-  const [view, setView] = useState<GoalView>('monthly')
+  const [view, setView] = useState<GoalPeriod>('monthly')
   const [tab, setTabOnly] = useState('roles')
   // What the Roles tab has open: its "+" and "⋯" are in the header of this page
   const [rolePanel, setRolePanel] = useState<RolePanel | null>(null)
   // Coming back to the Roles tab always starts on your roles
-  const setTab = useCallback((next: string) => { setTabOnly(next); setRolePanel(null) }, [])
+  const setTab = useCallback((next: string) => {
+    setTabOnly(next)
+    setRolePanel(null)
+    // Kept in the address, so coming back from a goal lands on the tab you left
+    window.history.replaceState(null, '', `?tab=${next}`)
+  }, [])
   // Links can open a tab directly, e.g. /protected/goals?tab=week from the planner
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab')
@@ -120,23 +119,6 @@ export default function GoalsPage() {
     return goals.filter(g => g.role_id === focusRole)
   }, [goals, focusRole, currentUserId, roleIds])
 
-  const filteredGoals = useMemo(() => {
-    return focusGoals.filter(g => {
-      // Goals with no due date are always shown regardless of period
-      const d = dueDate(g)
-      if (!d) return true
-      // Unfinished overdue goals stay visible until they're done
-      if (isOverdue(g)) return true
-      return inPeriod(d, view)
-    })
-  }, [focusGoals, view])
-
-  // Roles with at least one goal due in the chosen period
-  const rolesInPeriod = useMemo(
-    () => new Set(filteredGoals.map(g => g.role_id).filter((id): id is string => !!id && roleIds.has(id))).size,
-    [filteredGoals, roleIds],
-  )
-
   const openNewGoal = (roleId?: string) => {
     setNewGoalRole(roleId ?? (focusRole !== 'all' && focusRole !== 'unassigned' ? focusRole : undefined))
     setShowNew(true)
@@ -154,9 +136,12 @@ export default function GoalsPage() {
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
       <header className="flex min-h-10 items-center gap-1">
         <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{tr('Goals & Roles')}</h1>
-        <HelpTip topic="goals.page" align="left" />
+        <HelpTip topic={tab === 'goals' ? 'goals.list' : tab === 'week' ? 'goals.week' : 'goals.page'} align="left" />
         {tab === 'roles' && rolesReady && (
           <div className="ml-auto"><RolesHeaderActions archivedCount={roles.filter(r => r.is_archived).length} onPanel={setRolePanel} /></div>
+        )}
+        {tab === 'goals' && (
+          <button onClick={() => openNewGoal()} aria-label={tr('New Goal')} className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted/60 hover:bg-muted"><Plus className="h-5 w-5" /></button>
         )}
       </header>
 
@@ -172,8 +157,8 @@ export default function GoalsPage() {
         {/* Your overall mission and vision: one quiet line here, tap to read or edit */}
         <LifeStatementCard variant="goals" />
 
-        {/* Focus role: one tap filters the Overview and the Goals tab */}
-        {rolesReady && activeRoles.length > 0 && (tab === 'overview' || tab === 'goals') && (
+        {/* Focus role: shared with the Goals tab, which has its own picker */}
+        {rolesReady && activeRoles.length > 0 && tab === 'overview' && (
           <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none]">
             {[
               { id: 'all', label: tr('All roles') },
@@ -232,87 +217,26 @@ export default function GoalsPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="goals" className="space-y-6">
-          {/* Period summary cards */}
-          <div className="flex items-center gap-0.5">
-            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{tr('Goals due')}</p>
-            <HelpTip topic="goals.list" align="left" className="-my-1" />
-          </div>
-          <div className="flex bg-muted/40 p-1 rounded-2xl gap-1">
-            {(['weekly', 'monthly', 'quarterly', 'yearly'] as const).map(v => (
-              <button
-                key={v}
-                onClick={() => setView(v)}
-                className={cn(
-                  'flex-1 py-2 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all',
-                  view === v
-                    ? 'bg-background shadow-sm text-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {tr(v)}
-              </button>
-            ))}
-          </div>
-
-          {/* Period summary cards */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-4 shadow-lg shadow-violet-500/20">
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
-                  <Target className="w-4 h-4 text-white" />
-                </div>
-                <span className="text-[10px] font-bold text-white/60 uppercase tracking-wider">{tr(view)}</span>
-              </div>
-              <p className="text-3xl font-black text-white leading-none">{filteredGoals.length}</p>
-              <p className="text-[10px] font-bold text-white/55 uppercase tracking-wide mt-0.5">{tr('goals')}</p>
-              <div className="flex flex-wrap gap-1.5 mt-3">
-                <span className="text-[10px] bg-white/20 text-white rounded-full px-2 py-0.5 font-semibold">{tr('✓ {length} done', { length: filteredGoals.filter(g => g.status === 'done').length })}</span>
-                <span className="text-[10px] bg-white/20 text-white rounded-full px-2 py-0.5 font-semibold">{tr('▶ {length} doing', { length: filteredGoals.filter(g => g.status === 'doing').length })}</span>
-                <span className="text-[10px] bg-white/20 text-white rounded-full px-2 py-0.5 font-semibold">{tr('◯ {length} todo', { length: filteredGoals.filter(g => g.status === 'to_do').length })}</span>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setTab('roles')}
-              className="rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 p-4 text-left shadow-lg shadow-indigo-500/20"
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
-                  <Users className="w-4 h-4 text-white" />
-                </div>
-                <span className="text-[10px] font-bold text-white/60 uppercase tracking-wider">{tr(view)}</span>
-              </div>
-              <p className="text-3xl font-black text-white leading-none">{rolesInPeriod}<span className="text-lg text-white/60">/{activeRoles.length}</span></p>
-              <p className="text-[10px] font-bold text-white/55 uppercase tracking-wide mt-0.5">{tr('roles')}</p>
-              <p className="text-xs font-semibold text-white/70 mt-3 leading-tight">{tr('With goals due in this period')}</p>
-            </button>
-          </div>
-
-          <GoalList
-              goals={filteredGoals}
-              visions={visions}
-              categories={uiCategories}
-              currentUserId={currentUserId}
-              onUpdated={goal =>
-                setGoals(g => g.map(x => (x.id === goal.id ? goal : x)))
-              }
-              onDeleted={id => setGoals(g => g.filter(x => x.id !== id))}
+        <TabsContent value="goals">
+          {currentUserId && (
+            <GoalsTab
+              goals={focusGoals}
+              roles={activeRoles}
+              roleCategories={roleCategories}
+              userId={currentUserId}
+              focusRole={focusRole}
+              onFocusRole={setFocusRole}
+              period={view}
+              onPeriod={setView}
+              onUpdated={goal => setGoals(g => g.map(x => (x.id === goal.id ? goal : x)))}
+              onAdd={() => openNewGoal()}
             />
-
-          {/* FAB – New Goal */}
-          <button
-            onClick={() => openNewGoal()}
-            className="fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full bg-violet-600 hover:bg-violet-700 active:scale-95 text-white shadow-lg shadow-violet-500/40 flex items-center justify-center transition-all"
-            aria-label={tr('New Goal')}
-          >
-            <Plus className="w-6 h-6" />
-          </button>
+          )}
         </TabsContent>
 
         <TabsContent value="week" className="space-y-6">
           {currentUserId && (
-            <WeekView userId={currentUserId} ready={rolesReady} roles={roles} categories={roleCategories} goals={goals} />
+            <WeekView userId={currentUserId} ready={rolesReady} roles={roles} categories={roleCategories} goals={goals} columns />
           )}
         </TabsContent>
       </Tabs>

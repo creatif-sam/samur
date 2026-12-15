@@ -39,7 +39,7 @@ export const HELP = {
   },
   'goals.week': {
     title: 'Your week',
-    text: 'Choose one or two big rocks for each role. Set how many sessions one needs, like 3 for Run three times. Book time with the calendar icon; ticking the sessions in the planner finishes the rock.',
+    text: 'Choose one or two big rocks for each role. Tap a rock to set how many sessions it needs, like 3 for Run three times. Book time with the calendar icon; ticking the sessions in the planner finishes the rock.',
   },
   'goals.life': {
     title: 'Life mission and vision',
@@ -67,7 +67,7 @@ export const HELP = {
   },
   'goals.list': {
     title: 'Your goals',
-    text: 'Goals due in the period you pick. Overdue goals that are not done stay visible. Tap a goal to open it, and use the + button to add one.',
+    text: 'Goals due in the period you pick, under the role they serve. Late goals stay until they are done. Tap the ring to change the status, tap a goal to open it, and use + at the top to add one.',
   },
   'goals.visions': {
     title: 'Visions',

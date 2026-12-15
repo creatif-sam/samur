@@ -16,7 +16,7 @@ export const DEBTS: Record<string, string> = {
   'of {amount}': 'sur {amount}',
   '{percent}% repaid': '{percent} % remboursé',
   '{percent}% paid back': '{percent} % rendu',
-  'Due today': 'À payer aujourd’hui',
+  'Payment due today': 'À payer aujourd’hui',
   'Due in {n} {n:day|days}': 'Dans {n} {n:jour|jours}',
   'Due {date}': 'Échéance le {date}',
   'Overdue by {n} {n:day|days}': 'En retard de {n} {n:jour|jours}',

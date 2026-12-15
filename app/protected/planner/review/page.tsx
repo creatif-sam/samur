@@ -420,7 +420,7 @@ export default function WeeklyReviewPage() {
           {/* Plan the coming week by role (Covey: weekly planning) */}
           {rolesReady && userId && roles.length > 0 && (
             <div className="space-y-2">
-              <p className="px-1 text-[11px] font-black text-muted-foreground uppercase tracking-widest">{tr('Plan your week')}</p>
+              <p className="flex items-center gap-1 px-1 text-[11px] font-black text-muted-foreground uppercase tracking-widest">{tr('Plan your week')}<HelpTip topic="goals.week" align="left" className="-my-1" /></p>
               <WeekView userId={userId} ready={rolesReady} roles={roles} categories={roleCategories} goals={roleGoals} initialWeek={planWeek} />
             </div>
           )}

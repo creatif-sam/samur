@@ -426,4 +426,19 @@ export const COMPASS: Record<string, string> = {
   '{n} {n:goal|goals} with no role meanwhile': '{n} {n:objectif|objectifs} sans rôle en attendant',
   '{n} {n:goal|goals}, {progress}% on average': '{n} {n:objectif|objectifs}, {progress} % en moyenne',
   '{n} {n:goal|goals}': '{n} {n:objectif|objectifs}',
+  // Goals tab
+  'Choose a role': 'Choisir un rôle',
+  'Done goals': 'Objectifs terminés',
+  'Everything here is done.': 'Tout est terminé ici.',
+  'Status of {title}': 'Statut de {title}',
+  '{n} {n:goal|goals}, {d} done': '{n} {n:objectif|objectifs}, {d} {d:terminé|terminés}',
+  'To do': 'À faire',
+  // Week tab
+  'Add a big rock for {name}': 'Ajouter un gros caillou pour {name}',
+  'Book time': 'Réserver du temps',
+  'Choose one or two big rocks for each role.': 'Choisis un ou deux gros cailloux par rôle.',
+  'No big rock yet': 'Pas encore de gros caillou',
+  'Or choose a goal': 'Ou choisis un objectif',
+  '{done} of {target} sessions': '{done} sur {target} séances',
+  '{n} booked': '{n} {n:réservée|réservées}',
 }

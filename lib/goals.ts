@@ -46,3 +46,18 @@ export function statusForProgress(progress: number, current: Goal['status']): Go
   if (current === 'blocked') return 'blocked'
   return progress > 0 ? 'doing' : 'to_do'
 }
+
+export const GOAL_STATUSES: { value: Goal['status']; label: string }[] = [
+  { value: 'to_do', label: 'To do' },
+  { value: 'doing', label: 'In progress' },
+  { value: 'blocked', label: 'Blocked' },
+  { value: 'done', label: 'Done' },
+]
+
+// The progress a goal keeps when its status is changed by hand: milestones decide when there are any
+export function progressForStatus(progress: number, status: Goal['status'], milestones: { is_done: boolean }[]) {
+  if (status === 'done') return 100
+  if (milestones.length) return Math.round((milestones.filter(m => m.is_done).length / milestones.length) * 100)
+  if (status === 'to_do') return 0
+  return progress >= 100 ? 75 : progress // reopening a finished goal
+}
