@@ -2,7 +2,7 @@
 
 import { useTranslation } from '@/contexts/TranslationContext'
 import { HelpTip } from '@/components/ui/help-tip'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Goal } from '@/lib/types'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { GoalList } from '@/components/goals/GoalList'
 import { GoalsOverview } from '@/components/goals/GoalsOverview'
 import LifeStatementCard from '@/components/goals/LifeStatementCard'
-import RolesView from '@/components/goals/roles/RolesView'
+import RolesView, { RolesHeaderActions, type RolePanel } from '@/components/goals/roles/RolesView'
 import WeekView from '@/components/goals/roles/WeekView'
 import { cn } from '@/lib/utils'
 import { dueDate, inPeriod, isOverdue } from '@/lib/goals'
@@ -54,12 +54,16 @@ export default function GoalsPage() {
   const [showNew, setShowNew] = useState(false)
   const [newGoalRole, setNewGoalRole] = useState<string | undefined>(undefined)
   const [view, setView] = useState<GoalView>('monthly')
-  const [tab, setTab] = useState('roles')
+  const [tab, setTabOnly] = useState('roles')
+  // What the Roles tab has open: its "+" and "⋯" are in the header of this page
+  const [rolePanel, setRolePanel] = useState<RolePanel | null>(null)
+  // Coming back to the Roles tab always starts on your roles
+  const setTab = useCallback((next: string) => { setTabOnly(next); setRolePanel(null) }, [])
   // Links can open a tab directly, e.g. /protected/goals?tab=week from the planner
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab')
     if (wanted && ['overview', 'roles', 'goals', 'week'].includes(wanted)) setTab(wanted)
-  }, [])
+  }, [setTab])
   // 'all', a role id, or 'unassigned' (your goals with no role yet)
   const [focusRole, setFocusRole] = useState<string>('all')
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
@@ -148,13 +152,13 @@ export default function GoalsPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
-      <header className="flex items-center gap-1">
+      <header className="flex min-h-10 items-center gap-1">
         <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{tr('Goals & Roles')}</h1>
         <HelpTip topic="goals.page" align="left" />
+        {tab === 'roles' && rolesReady && (
+          <div className="ml-auto"><RolesHeaderActions archivedCount={roles.filter(r => r.is_archived).length} onPanel={setRolePanel} /></div>
+        )}
       </header>
-
-      {/* Your overall mission and vision: folded to one line here, tap to read or edit */}
-      <LifeStatementCard variant="goals" />
 
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <TabsList className="grid grid-cols-4 h-12">
@@ -164,6 +168,9 @@ export default function GoalsPage() {
             </TabsTrigger>
           ))}
         </TabsList>
+
+        {/* Your overall mission and vision: one quiet line here, tap to read or edit */}
+        <LifeStatementCard variant="goals" />
 
         {/* Focus role: one tap filters the Overview and the Goals tab */}
         {rolesReady && activeRoles.length > 0 && (tab === 'overview' || tab === 'goals') && (
@@ -219,6 +226,8 @@ export default function GoalsPage() {
               onGoalsMoved={(ids, roleId) => setGoals(gs => gs.map(g => (ids.includes(g.id) ? { ...g, role_id: roleId } : g)))}
               onAddGoal={roleId => openNewGoal(roleId)}
               onRefresh={loadAll}
+              panel={rolePanel}
+              onPanel={setRolePanel}
             />
           )}
         </TabsContent>

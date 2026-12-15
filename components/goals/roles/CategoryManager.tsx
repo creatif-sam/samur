@@ -7,8 +7,8 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { NEEDS_UPDATE, isMissingRoles, sortCategories, type RoleCategory } from '@/lib/roles'
-
-const EMOJIS = ['🙏', '🏠', '🤝', '💼', '❤️', '🏃', '🎓', '🌍', '🎨', '💰', '⛪', '⭐']
+import { DEFAULT_ICON } from '@/lib/roleIcons'
+import IconPicker from './IconPicker'
 
 interface Props {
   open: boolean
@@ -24,7 +24,8 @@ export default function CategoryManager({ open, userId, categories, roleCounts, 
   const { tr } = useTranslation()
   const cats = sortCategories(categories)
   const [newName, setNewName] = useState('')
-  const [newEmoji, setNewEmoji] = useState(EMOJIS[0])
+  const [newEmoji, setNewEmoji] = useState(DEFAULT_ICON)
+  const [picking, setPicking] = useState<string | null>(null) // a category id, or 'new'
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -41,6 +42,7 @@ export default function CategoryManager({ open, userId, categories, roleCounts, 
     if (error || !data) return fail(error?.message)
     onChange([...categories, data as RoleCategory])
     setNewName('')
+    setPicking(null)
   }
 
   async function rename(cat: RoleCategory, value: string) {
@@ -52,6 +54,8 @@ export default function CategoryManager({ open, userId, categories, roleCounts, 
   }
 
   async function setEmoji(cat: RoleCategory, emoji: string) {
+    setPicking(null)
+    if (emoji === cat.emoji) return
     const { data, error } = await createClient().from('role_categories').update({ emoji }).eq('id', cat.id).select('*').single()
     if (error || !data) return fail(error?.message)
     onChange(categories.map(c => (c.id === cat.id ? (data as RoleCategory) : c)))
@@ -91,13 +95,14 @@ export default function CategoryManager({ open, userId, categories, roleCounts, 
             <li key={c.id} className="rounded-2xl border border-border p-2.5">
               {/* The name gets the full width; the controls sit underneath */}
               <div className="flex items-center gap-2">
-                <select value={c.emoji ?? ''} onChange={e => setEmoji(c, e.target.value)} aria-label={tr('Icon')} className="h-9 w-11 shrink-0 appearance-none rounded-lg border border-border bg-background text-center text-base">
-                  {[...new Set([c.emoji ?? '', ...EMOJIS])].filter(Boolean).map(e => <option key={e} value={e}>{e}</option>)}
-                </select>
+                <button type="button" onClick={() => setPicking(picking === c.id ? null : c.id)} aria-label={tr('Icon')} aria-expanded={picking === c.id} className="grid h-9 w-11 shrink-0 place-items-center rounded-lg border border-border bg-background text-base hover:bg-muted">
+                  {c.emoji || DEFAULT_ICON}
+                </button>
                 <input defaultValue={tr(c.name)} maxLength={60} aria-label={tr('Category name')} onBlur={e => rename(c, e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                   className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm font-semibold outline-none focus:border-border" />
               </div>
+              {picking === c.id && <div className="mt-2.5"><IconPicker value={c.emoji} onPick={e => setEmoji(c, e)} /></div>}
               <div className="mt-1 flex items-center justify-end gap-1">
                 <span className="mr-auto pl-1 text-[11px] text-muted-foreground">{roleCounts[c.id] ? tr('{value} {value:role|roles}', { value: roleCounts[c.id] }) : tr('No roles yet')}</span>
                 <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={tr('Move up')} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
@@ -115,14 +120,15 @@ export default function CategoryManager({ open, userId, categories, roleCounts, 
         </ul>
 
         <form onSubmit={e => { e.preventDefault(); void add() }} className="flex gap-2">
-          <select value={newEmoji} onChange={e => setNewEmoji(e.target.value)} aria-label={tr('Icon for the new category')} className="h-10 shrink-0 rounded-xl border border-border bg-background px-1 text-base">
-            {EMOJIS.map(e => <option key={e} value={e}>{e}</option>)}
-          </select>
+          <button type="button" onClick={() => setPicking(picking === 'new' ? null : 'new')} aria-label={tr('Icon for the new category')} aria-expanded={picking === 'new'} className="grid h-10 w-11 shrink-0 place-items-center rounded-xl border border-border bg-background text-base hover:bg-muted">
+            {newEmoji}
+          </button>
           <input value={newName} onChange={e => setNewName(e.target.value)} maxLength={60} placeholder={tr('New category, e.g. Health')} className="min-w-0 flex-1 rounded-xl border border-border bg-muted/30 px-3 text-sm outline-none focus:border-violet-400" />
           <button type="submit" disabled={busy || !newName.trim()} className="flex shrink-0 items-center gap-1 rounded-xl bg-violet-600 px-3 text-xs font-bold text-white disabled:opacity-50">
             <Plus className="h-4 w-4" />{' '}{tr('Add')}
           </button>
         </form>
+        {picking === 'new' && <IconPicker value={newEmoji} onPick={e => { setNewEmoji(e); setPicking(null) }} />}
       </DialogContent>
     </Dialog>
   )

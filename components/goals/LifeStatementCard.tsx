@@ -95,12 +95,11 @@ export default function LifeStatementCard({ variant, seed }: Props) {
         <button
           onClick={() => setOpen(true)}
           aria-expanded={false}
-          className="flex min-h-11 w-full items-center gap-3 rounded-2xl border border-border/60 bg-card px-4 py-2.5 text-left shadow-sm transition hover:bg-muted/50 active:scale-[0.99]"
+          className="flex min-h-11 w-full items-center gap-2 text-left"
         >
-          <Compass className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
           <span className="min-w-0 flex-1 truncate text-sm">
-            <span className="font-bold text-violet-700 dark:text-violet-300">{tr(lead.label)}</span>
-            <span className="text-muted-foreground"> · {lead.text}</span>
+            <span className="font-semibold">{tr(lead.label)}</span>
+            <span className="ml-2 text-muted-foreground">{lead.text}</span>
           </span>
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>

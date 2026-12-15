@@ -34,7 +34,7 @@ export const HELP = {
     text: 'A role is a part of life you are responsible for, like parent or professional. Group roles into categories, give each a mission and a vision, and add the goals that serve it. Its progress is the average of its goals.',
   },
   'goals.unassigned': {
-    title: 'Unassigned',
+    title: 'Goals with no role',
     text: 'Goals with no role yet, grouped by their old vision. Use Move to file a goal, or Move all to file a whole group, under the role it serves.',
   },
   'goals.week': {
@@ -47,7 +47,7 @@ export const HELP = {
   },
   'goals.focus': {
     title: 'Focus role',
-    text: 'Choose one role to see only its goals on this page, or show them all. Unassigned shows your goals with no role yet.',
+    text: 'Choose one role to see only its goals on this page, or show them all. No role shows your goals with no role yet.',
   },
   'goals.attention': {
     title: 'Needs attention',

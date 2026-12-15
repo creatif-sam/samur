@@ -44,7 +44,6 @@ export interface WeeklyRock {
 }
 
 export const ROLE_COLORS = ['#7c3aed', '#2563eb', '#0d9488', '#16a34a', '#d97706', '#dc2626', '#db2777', '#475569']
-export const ROLE_EMOJIS = ['💍', '👨‍👩‍👧', '🙏', '💼', '🧑‍🏫', '🤝', '🏃', '🎓', '🏠', '🌍', '🎨', '❤️']
 
 // The four categories every account starts with, in this order; more can be added
 export const SEED_CATEGORIES: { name: string; emoji: string }[] = [

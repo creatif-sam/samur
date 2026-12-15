@@ -8,10 +8,12 @@ import { createClient } from '@/lib/supabase/client'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import {
-  NEEDS_UPDATE, ROLE_COLORS, ROLE_EMOJIS, ROLE_GUIDE, ROLE_SOFT_LIMIT, ROLE_SUGGESTIONS, isMissingRoles,
+  NEEDS_UPDATE, ROLE_COLORS, ROLE_GUIDE, ROLE_SOFT_LIMIT, ROLE_SUGGESTIONS, isMissingRoles,
   sortCategories, suggestedCategoryId, tooManyRoles,
   type Role, type RoleCategory,
 } from '@/lib/roles'
+import { DEFAULT_ICON } from '@/lib/roleIcons'
+import IconPicker from './IconPicker'
 
 interface Props {
   open: boolean
@@ -32,7 +34,7 @@ export default function RoleEditor({ open, role, userId, activeCount, existingNa
   const { tr } = useTranslation()
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState<string>(ROLE_EMOJIS[0])
+  const [emoji, setEmoji] = useState<string>(DEFAULT_ICON)
   const [color, setColor] = useState(ROLE_COLORS[0])
   const [mission, setMission] = useState('')
   const [vision, setVision] = useState('')
@@ -41,7 +43,7 @@ export default function RoleEditor({ open, role, userId, activeCount, existingNa
   useEffect(() => {
     if (!open) return
     setName(role?.name ?? '')
-    setEmoji(role?.emoji ?? ROLE_EMOJIS[0])
+    setEmoji(role?.emoji ?? DEFAULT_ICON)
     setColor(role?.color ?? ROLE_COLORS[activeCount % ROLE_COLORS.length])
     setMission(role?.mission ?? '')
     setVision(role?.vision ?? '')
@@ -88,7 +90,7 @@ export default function RoleEditor({ open, role, userId, activeCount, existingNa
     <Dialog open={open} onOpenChange={o => { if (!o && !saving) onClose() }}>
       <DialogContent className="w-[95vw] max-w-lg max-h-[90svh] overflow-y-auto [&>*]:min-w-0">
         <DialogHeader>
-          <DialogTitle className="font-black text-xl tracking-tight">{isNew ? tr('New role') : tr('Edit {name}', { name: role.name })}</DialogTitle>
+          <DialogTitle className="font-black text-xl tracking-tight">{isNew ? tr('New role') : tr('Edit {name}', { name: tr(role.name) })}</DialogTitle>
           <DialogDescription>{tr('A role is a part of life you are responsible for. Begin with the end in mind.')}</DialogDescription>
         </DialogHeader>
 
@@ -132,15 +134,8 @@ export default function RoleEditor({ open, role, userId, activeCount, existingNa
 
           <div className="space-y-1.5">
             <span className={labelCls}>{tr('Icon and colour')}</span>
-            <div className="flex flex-wrap gap-1.5">
-              {ROLE_EMOJIS.map(e => (
-                <button key={e} type="button" onClick={() => setEmoji(e)} aria-label={tr('Icon {e}', { e: e })}
-                  className={cn('grid h-9 w-9 place-items-center rounded-lg border text-base', emoji === e ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/40' : 'border-transparent bg-muted/50')}>
-                  {e}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2 pt-1">
+            <IconPicker value={emoji} onPick={setEmoji} />
+            <div className="flex flex-wrap gap-2 pt-1">
               {ROLE_COLORS.map(c => (
                 <button key={c} type="button" onClick={() => setColor(c)} aria-label={tr('Colour {c}', { c: c })}
                   className={cn('h-7 w-7 rounded-full ring-offset-2 ring-offset-background', color === c && 'ring-2 ring-foreground/60')}
@@ -162,8 +157,8 @@ export default function RoleEditor({ open, role, userId, activeCount, existingNa
                 <textarea id={`role-${field}`} value={value} onChange={e => set(e.target.value)} maxLength={1000} rows={3}
                   placeholder={tr(g.example)} className={cn(fieldCls, 'resize-y font-serif text-[15px] leading-relaxed')} />
                 {!value.trim() && (
-                  <button type="button" onClick={() => set(g.starter)} className="rounded-full bg-violet-100 dark:bg-violet-950/50 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-300">
-                    {tr('Start with: “{starter}”', { starter: g.starter })}
+                  <button type="button" onClick={() => set(tr(g.starter))} className="rounded-full bg-violet-100 dark:bg-violet-950/50 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                    {tr('Start with: “{starter}”', { starter: tr(g.starter) })}
                   </button>
                 )}
                 {/_{3,}/.test(value) && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{tr('Fill in the blanks (___) with your own words.')}</p>}

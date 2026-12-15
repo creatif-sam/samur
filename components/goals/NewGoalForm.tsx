@@ -306,7 +306,7 @@ export function NewGoalForm({
           ) : (
             <p className={hintCls}>{tr('Add your roles in the Roles tab to file goals under them.')}</p>
           )}
-          {roleOptions.length > 0 && roleId === 'none' && <p className={hintCls}>{tr('Pick the role this goal serves. Without one it waits under Unassigned.')}</p>}
+          {roleOptions.length > 0 && roleId === 'none' && <p className={hintCls}>{tr('Pick the role this goal serves. Without one, you can sort it later on the Roles tab.')}</p>}
         </div>
       )}
 
