@@ -88,7 +88,6 @@ export const COMPASS: Record<string, string> = {
   'No goals due {toLowerCase}.': 'Aucun objectif à rendre {toLowerCase}.',
   'Open': 'Ouverts',
   'By category': 'Par catégorie',
-  '{done}/{total} done': '{done}/{total} faits',
   'Long term': 'Long terme',
   'See all': 'Tout voir',
   'Cast a vision to give your goals a direction.': 'Définis une vision pour donner une direction à tes objectifs.',
@@ -104,7 +103,6 @@ export const COMPASS: Record<string, string> = {
   'Done': 'Fait',
   'In progress': 'En cours',
   'Blocked': 'Bloqué',
-  'Not started': 'Pas commencé',
 
   // Life mission and vision
   'Write your life mission and vision': 'Écris ta mission et ta vision de vie',
@@ -251,7 +249,6 @@ export const COMPASS: Record<string, string> = {
   'Roles need a quick database update first: run the roles migration in Supabase.': "Les rôles nécessitent d'abord une mise à jour de la base de données : lance la migration des rôles dans Supabase.",
   'Roles are almost ready': 'Les rôles sont presque prêts',
   'They need a quick database update: run the roles migration in Supabase. Your goals and visions keep working meanwhile.': 'Ils nécessitent une mise à jour de la base de données : lance la migration des rôles dans Supabase. Tes objectifs et visions fonctionnent en attendant.',
-  'Your roles': 'Tes rôles',
   'Manage categories': 'Gérer les catégories',
   "We believe vision starts with identity: who you are before what you do. Inspired by Stephen R. Covey's": "Nous croyons que la vision commence par l'identité : qui tu es avant ce que tu fais. Inspirés par",
   'The 7 Habits of Highly Effective People': 'Les 7 habitudes des gens efficaces',
@@ -294,7 +291,7 @@ export const COMPASS: Record<string, string> = {
   'Past week': 'Semaine passée',
   'Coming week': 'Semaine à venir',
   'Next week': 'Semaine suivante',
-  '{done} of {total} done': '{done} sur {total} faits',
+  '{done} of {total} done': '{done} sur {total} {total:fait|faits}',
   'Put first things first: pick one or two big rocks per role, then book time for them.': "Donne la priorité à l'essentiel : choisis un ou deux gros cailloux par rôle, puis réserve-leur du temps.",
   'Back to this week': 'Revenir à cette semaine',
   '{carryCount} big {carryCount:rock|rocks} from last week {carryCount:is|are} unfinished.': '{carryCount} {carryCount:gros caillou|gros cailloux} de la semaine dernière {carryCount:est inachevé|sont inachevés}.',
@@ -393,13 +390,9 @@ export const COMPASS: Record<string, string> = {
   // Overview by role
   '{d} {d:day|days} late': 'en retard de {d} {d:jour|jours}',
   'Due tomorrow': 'Pour demain',
-  'Due in {d} days': 'Dans {d} jours',
   '{n} overdue. A small step today counts.': '{n} en retard. Un petit pas aujourd’hui compte.',
   '{n} {n:goal|goals} in motion. Keep going.': '{n} {n:objectif|objectifs} en cours. Continue.',
-  'By role': 'Par rôle',
   'Begin with the end in mind': 'Commencer en gardant la fin à l’esprit',
-  '{count} {count:goal|goals} · {done} done': '{count} {count:objectif|objectifs} · {done} faits',
-  '{n} {n:goal|goals} without a role yet': '{n} {n:objectif|objectifs} sans rôle',
   'Quarter': 'Trimestre',
   // Roles as tiles, and their icons
   'Faith and prayer': 'Foi et prière',

@@ -14,9 +14,8 @@ import { GoalsOverview } from '@/components/goals/GoalsOverview'
 import LifeStatementCard from '@/components/goals/LifeStatementCard'
 import RolesView, { RolesHeaderActions, type RolePanel } from '@/components/goals/roles/RolesView'
 import WeekView from '@/components/goals/roles/WeekView'
-import { cn } from '@/lib/utils'
 import type { GoalPeriod } from '@/lib/goals'
-import { groupRolesByCategory, loadCategories, loadRoles, sortRoles, type Role, type RoleCategory } from '@/lib/roles'
+import { loadCategories, loadRoles, sortRoles, type Role, type RoleCategory } from '@/lib/roles'
 
 export interface Vision {
   id: string
@@ -110,9 +109,8 @@ export default function GoalsPage() {
 
   const activeRoles = useMemo(() => sortRoles(roles.filter(r => !r.is_archived)), [roles])
   const roleIds = useMemo(() => new Set(activeRoles.map(r => r.id)), [activeRoles])
-  const focusGroups = useMemo(() => groupRolesByCategory(activeRoles, roleCategories), [activeRoles, roleCategories])
 
-  // The focus role applies to the whole page: stats, charts and lists
+  // The focus role applies to the Overview and the Goals tab
   const focusGoals = useMemo(() => {
     if (focusRole === 'all') return goals
     if (focusRole === 'unassigned') return goals.filter(g => g.owner_id === currentUserId && !(g.role_id && roleIds.has(g.role_id)))
@@ -136,7 +134,7 @@ export default function GoalsPage() {
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
       <header className="flex min-h-10 items-center gap-1">
         <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{tr('Goals & Roles')}</h1>
-        <HelpTip topic={tab === 'goals' ? 'goals.list' : tab === 'week' ? 'goals.week' : 'goals.page'} align="left" />
+        <HelpTip topic={tab === 'goals' ? 'goals.list' : tab === 'week' ? 'goals.week' : tab === 'overview' ? 'goals.overview' : 'goals.page'} align="left" />
         {tab === 'roles' && rolesReady && (
           <div className="ml-auto"><RolesHeaderActions archivedCount={roles.filter(r => r.is_archived).length} onPanel={setRolePanel} /></div>
         )}
@@ -157,42 +155,18 @@ export default function GoalsPage() {
         {/* Your overall mission and vision: one quiet line here, tap to read or edit */}
         <LifeStatementCard variant="goals" />
 
-        {/* Focus role: shared with the Goals tab, which has its own picker */}
-        {rolesReady && activeRoles.length > 0 && tab === 'overview' && (
-          <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [scrollbar-width:none]">
-            {[
-              { id: 'all', label: tr('All roles') },
-              ...focusGroups.flatMap(g => g.roles.map(r => ({ id: r.id, label: `${r.emoji ?? ''} ${tr(r.name)}`.trim() }))),
-              { id: 'unassigned', label: tr('No role') },
-            ].map(c => (
-              <button
-                key={c.id}
-                onClick={() => setFocusRole(c.id)}
-                aria-pressed={focusRole === c.id}
-                className={cn(
-                  'h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition',
-                  focusRole === c.id
-                    ? 'border-violet-600 bg-violet-600 text-white'
-                    : 'border-border bg-card text-foreground/80 hover:bg-muted',
-                )}
-              >
-                {c.label}
-              </button>
-            ))}
-            <HelpTip topic="goals.focus" align="right" className="shrink-0" />
-          </div>
-        )}
-
         <TabsContent value="overview" className="space-y-6">
           <GoalsOverview
             goals={focusGoals}
-            allGoals={goals}
             roles={activeRoles}
             roleCategories={roleCategories}
-            rolesReady={rolesReady}
             userId={currentUserId}
             focusRole={focusRole}
-            onOpenRoles={() => setTab('roles')}
+            onFocusRole={setFocusRole}
+            period={view}
+            onPeriod={setView}
+            onUpdated={goal => setGoals(g => g.map(x => (x.id === goal.id ? goal : x)))}
+            onAdd={() => openNewGoal()}
           />
         </TabsContent>
 

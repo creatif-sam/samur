@@ -45,25 +45,9 @@ export const HELP = {
     title: 'Life mission and vision',
     text: 'Your mission says why you exist and how you live it out, in the present tense. Your vision describes the future you are building. Keep both short enough to remember; every role and goal sits under them.',
   },
-  'goals.focus': {
-    title: 'Focus role',
-    text: 'Choose one role to see only its goals on this page, or show them all. No role shows your goals with no role yet.',
-  },
-  'goals.attention': {
-    title: 'Needs attention',
-    text: 'Goals that need a nudge: overdue, blocked, or due in the next 7 days. Tap one to open it.',
-  },
-  'goals.momentum': {
-    title: 'Momentum',
-    text: 'How many goals fall due in the period you pick and how many are done, with a chart of finished against still open.',
-  },
-  'goals.byRole': {
-    title: 'By role',
-    text: 'The goals due in the period you pick, grouped by the role they serve, with how many are done in each. Your partner’s shared goals have their own row.',
-  },
-  'goals.overviewRoles': {
-    title: 'Your roles',
-    text: 'Every role with the progress of its goals. A role with no goals yet stands out, so no part of your life is forgotten. Tap a role to open the Roles tab.',
+  'goals.overview': {
+    title: 'Overview',
+    text: 'How your goals are going. The ring is the average progress of all your goals. Needs attention lists the ones that are late, blocked or due within 7 days. Below is what falls due in the period you pick, by date and by role. Choose a role at the top to see only its goals.',
   },
   'goals.list': {
     title: 'Your goals',
