@@ -8,13 +8,14 @@ import { Profile } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import BusinessCardSection from '@/components/profile/BusinessCardSection'
+import ConnectedApps from '@/components/connect/ConnectedApps'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   LogOut, Camera, Save, Users, Trash2, AlertTriangle, UserPlus, Check,
   X, Clock, Link2Off, ChevronRight, Globe, DollarSign, CreditCard,
-  Shield, Pencil, Target, BookOpen, Eye,
+  Shield, Pencil, Target, BookOpen, Eye, Plug,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -467,6 +468,17 @@ export default function ProfilePage() {
 
         {/* ── SETTINGS GROUP 2 ── */}
         <div className="bg-background rounded-3xl shadow-sm overflow-hidden mb-4">
+          {/* Connected apps */}
+          <SettingsRow
+            icon={<Plug className="w-4 h-4" />}
+            label={tr('Connected apps')}
+            expanded={expanded === 'apps'}
+            onTap={() => toggle('apps')}
+          />
+          {expanded === 'apps' && <ConnectedApps />}
+
+          <div className="h-px bg-border/50 mx-5" />
+
           {/* Business Card */}
           <SettingsRow
             icon={<CreditCard className="w-4 h-4" />}

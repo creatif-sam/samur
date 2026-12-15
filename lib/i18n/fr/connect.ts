@@ -1,0 +1,23 @@
+// Connecting AI apps to the calendar: the approval screen and Connected apps in the profile
+export const CONNECT: Record<string, string> = {
+  'Connected apps': 'Applications connectées',
+  'Connect {app} to your calendar?': 'Connecter {app} à ton calendrier ?',
+  'See your planner events and free time': 'Voir les événements de ton agenda et tes moments libres',
+  'Add, change and delete events': 'Ajouter, modifier et supprimer des événements',
+  'This app runs on your computer. Only continue if you started this yourself.': 'Cette application tourne sur ton ordinateur. Continue seulement si cette demande vient de toi.',
+  'What {app} reads is handled under its own privacy policy.': 'Ce que {app} lit est traité selon sa propre politique de confidentialité.',
+  'You can disconnect it any time in your profile.': 'Tu peux la déconnecter à tout moment dans ton profil.',
+  "That didn't work. Go back to the app and connect again.": "Ça n'a pas marché. Retourne dans l'application et recommence la connexion.",
+  'Connect': 'Connecter',
+  "This app can't be connected": 'Cette application ne peut pas être connectée',
+  "Mastery doesn't recognise where it would send your access, so nothing was shared.": "Mastery ne reconnaît pas l'adresse où ton accès serait envoyé, donc rien n'a été partagé.",
+  'This request has expired': 'Cette demande a expiré',
+  'Go back to the app you came from and connect again.': "Retourne dans l'application d'où tu viens et recommence la connexion.",
+  "Connecting apps isn't available right now.": "La connexion d'applications n'est pas disponible pour le moment.",
+  'Let Claude see and plan your calendar. In Claude, open Settings, then Connectors, add a custom connector and paste this link.': 'Laisse Claude voir et organiser ton calendrier. Dans Claude, ouvre les paramètres, puis les connecteurs, ajoute un connecteur personnalisé et colle ce lien.',
+  'Copy the link': 'Copier le lien',
+  "Couldn't copy the link": 'Impossible de copier le lien',
+  'Since {date}': 'Depuis le {date}',
+  'Disconnect {app}? It will no longer see your calendar.': 'Déconnecter {app} ? Cette application ne verra plus ton calendrier.',
+  "Couldn't disconnect it. Try again.": 'La déconnexion a échoué. Réessaie.',
+}

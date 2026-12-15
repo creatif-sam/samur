@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
+import { safeNext } from "@/lib/mcp/apps";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -43,7 +44,8 @@ export function LoginForm({
       });
       if (error) throw error;
       // Update this route to redirect to an authenticated route. The user already has an active session.
-      router.push("/protected");
+      // ?next= brings people back to the page that asked them to sign in
+      router.push(safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/protected");
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : tr('An error occurred'));
     } finally {

@@ -14,6 +14,7 @@ import { BOOKING } from '@/lib/i18n/fr/booking'
 import { DEBTS } from '@/lib/i18n/fr/debts'
 import { EMAILS } from '@/lib/i18n/fr/emails'
 import { WAITLIST } from '@/lib/i18n/fr/waitlist'
+import { CONNECT } from './connect'
 
 export const FR: Record<string, string> = {
   ...COMMON,
@@ -27,5 +28,5 @@ export const FR: Record<string, string> = {
   ...BOOKING,
   ...DEBTS,
   ...EMAILS,
-  ...WAITLIST,
+  ...WAITLIST, ...CONNECT,
 }

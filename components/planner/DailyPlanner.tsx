@@ -37,6 +37,7 @@ import {
   nextFreeSlot,
   sortByStart,
   tasksToStore,
+  withException,
   type PlannerTask,
 } from '@/lib/planner/tasks'
 
@@ -63,16 +64,10 @@ type StoredRow = {
 }
 
 const TEXT_SAVE_DELAY = 700
+const AWAY_LONG_ENOUGH = 5000
 
 function formatDateKey(key: string) {
   return parseDateKey(key).toLocaleDateString(appLocale() ?? 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-}
-
-function withException(task: PlannerTask, dateKey: string): PlannerTask {
-  if (!task.recurring) return task
-  const exceptions = new Set(task.recurring.exceptions ?? [])
-  exceptions.add(dateKey)
-  return { ...task, recurring: { ...task.recurring, exceptions: Array.from(exceptions).sort() } }
 }
 
 export default function DailyPlanner() {
@@ -136,8 +131,8 @@ export default function DailyPlanner() {
   const monthTasks = useMemo(() => (loading ? monthData : { ...monthData, [dateKey]: shownTasks }), [monthData, loading, dateKey, shownTasks])
 
   // Latest state for async callbacks (debounced saves, undo actions)
-  const stateRef = useRef<DaySnapshot & { loadedDateKey: string | null; userId: string | null }>(null!)
-  stateRef.current = { dateKey, tasks, morning, reflection, mood, completedTaskIds, loadedDateKey, userId }
+  const stateRef = useRef<DaySnapshot & { loadedDateKey: string | null; userId: string | null; partnerId: string | null }>(null!)
+  stateRef.current = { dateKey, tasks, morning, reflection, mood, completedTaskIds, loadedDateKey, userId, partnerId }
 
   // All writes run one after another so a slow save can never land after a newer one
   const writeChain = useRef<Promise<unknown>>(Promise.resolve())
@@ -234,9 +229,14 @@ export default function DailyPlanner() {
     return () => window.removeEventListener('online', onOnline)
   }, [userId, partnerId])
   useEffect(() => {
-    const onHide = () => { if (document.visibilityState === 'hidden') flushPendingSave() }
-    document.addEventListener('visibilitychange', onHide)
-    return () => document.removeEventListener('visibilitychange', onHide)
+    let leftAt = Date.now()
+    const onChange = () => {
+      if (document.visibilityState === 'hidden') { leftAt = Date.now(); flushPendingSave() }
+      // The day may have changed elsewhere meanwhile (your phone, a booking, a connected app)
+      else if (Date.now() - leftAt > AWAY_LONG_ENOUGH) refreshDay()
+    }
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
   }, [])
 
   async function init() {
@@ -322,6 +322,33 @@ export default function DailyPlanner() {
       console.error('Failed to load planner day', err)
       setLoadError(true)
     }
+  }
+
+  // Reads the day on screen again without blanking it. Saving writes the whole day, so an old
+  // copy on screen would undo what was added elsewhere. Anything changed here meanwhile wins.
+  async function refreshDay() {
+    const before = stateRef.current
+    if (!before.userId || before.loadedDateKey !== before.dateKey || pendingSave.current) return
+    const { userId: uid, partnerId: pid, dateKey: key } = before
+    const seq = loadSeq.current
+    const chain = writeChain.current
+    await chain
+    if (queuedDay(uid, key)) return
+    try {
+      const ids = pid ? [uid, pid] : [uid]
+      const [dayRows, recurringRows] = await Promise.all([fetchDayRows(supabase, ids, key), fetchRecurringRows(supabase, ids, key)])
+      const now = stateRef.current
+      const untouched = seq === loadSeq.current && chain === writeChain.current && !pendingSave.current && now.dateKey === key &&
+        now.tasks === before.tasks && now.completedTaskIds === before.completedTaskIds
+      if (!untouched) return
+      const own = dayRows.find(r => r.user_id === uid)
+      setTasks(buildDayTasks({ dateKey: key, userId: uid, dayRows, recurringRows }))
+      setCompletedTaskIds(own?.completed_task_ids ?? [])
+      setPartnerCompletedIds(dayRows.find(r => r.user_id === pid)?.completed_task_ids ?? [])
+      setMorning(own?.morning ?? '')
+      setReflection(own?.reflection ?? '')
+      setMood(own?.mood ?? '')
+    } catch { /* what is on screen stays */ }
   }
 
   // ---------- saving the visible day ----------

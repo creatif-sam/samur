@@ -167,6 +167,14 @@ export function occursOn(rule: PlannerRecurrence, sourceDay: string, dateKey: st
   return false
 }
 
+// The series without its occurrence on `dateKey`
+export function withException(task: PlannerTask, dateKey: string): PlannerTask {
+  if (!task.recurring) return task
+  const exceptions = new Set(task.recurring.exceptions ?? [])
+  exceptions.add(dateKey)
+  return { ...task, recurring: { ...task.recurring, exceptions: Array.from(exceptions).sort() } }
+}
+
 export interface RecurringSeries {
   task: PlannerTask
   sourceDay: string
