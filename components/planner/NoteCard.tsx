@@ -16,7 +16,7 @@ export default function NoteCard({ icon, title, help, gradient, value, placehold
   disabled?: boolean
   onChange: (value: string) => void
   onBlur: () => void
-  children?: ReactNode   // extra content under the text (e.g. the top 3)
+  children?: ReactNode   // extra content under the text (e.g. closing the day)
 }) {
   return (
     <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${gradient} p-5 shadow-sm`}>

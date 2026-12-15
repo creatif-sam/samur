@@ -5,17 +5,12 @@ import { ArrowRight, Check } from 'lucide-react'
 import { HelpTip } from '@/components/ui/help-tip'
 
 // Closing the day in the evening card: a short checklist of what is left
-// (unfinished events, unfinished Top 3, the reflection), each with its one-tap action.
-export default function DayWrapUp({ unfinishedEvents, onMoveEvents, top3Total, top3Open, top3Carried, onCarryTop3, reflectionDone, tomorrowLabel, busy }: {
+// (unfinished events, the reflection), each with its one-tap action.
+export default function DayWrapUp({ unfinishedEvents, onMoveEvents, reflectionDone, tomorrowLabel }: {
   unfinishedEvents: number
   onMoveEvents: () => void
-  top3Total: number
-  top3Open: number
-  top3Carried: boolean
-  onCarryTop3: () => void
   reflectionDone: boolean
   tomorrowLabel: string
-  busy?: boolean
 }) {
   const { tr } = useTranslation()
   const rows: { done: boolean; text: string; action?: { label: string; onClick: () => void } }[] = [
@@ -27,15 +22,6 @@ export default function DayWrapUp({ unfinishedEvents, onMoveEvents, top3Total, t
           action: { label: tr('Move to {day}', { day: tomorrowLabel }), onClick: onMoveEvents },
         },
   ]
-  if (top3Total > 0) {
-    rows.push(top3Open === 0 || top3Carried
-      ? { done: true, text: top3Carried ? tr('Top 3 carried to {day}', { day: tomorrowLabel }) : tr('Top 3 all done') }
-      : {
-          done: false,
-          text: tr('{n} of your Top 3 not done', { n: top3Open }),
-          action: { label: tr('Carry to {day}', { day: tomorrowLabel }), onClick: onCarryTop3 },
-        })
-  }
   rows.push(reflectionDone
     ? { done: true, text: tr('Reflection written') }
     : { done: false, text: tr('Write a line about your day above') })
@@ -59,8 +45,7 @@ export default function DayWrapUp({ unfinishedEvents, onMoveEvents, top3Total, t
             {r.action && (
               <button
                 onClick={r.action.onClick}
-                disabled={busy}
-                className="flex shrink-0 items-center gap-1 rounded-xl bg-white/20 px-2.5 py-1.5 text-[11px] font-bold text-white active:scale-95 disabled:opacity-50"
+                className="flex shrink-0 items-center gap-1 rounded-xl bg-white/20 px-2.5 py-1.5 text-[11px] font-bold text-white active:scale-95"
               >
                 {r.action.label} <ArrowRight className="h-3 w-3" />
               </button>

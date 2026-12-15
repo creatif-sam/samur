@@ -111,10 +111,6 @@ export const HELP = {
     title: 'To-do',
     text: 'Things to do that do not have a time yet. Tap Schedule on one to give it a slot in your day.',
   },
-  'planner.top3': {
-    title: 'Top 3',
-    text: 'Pick the three things that matter most today. Type them, or tap a suggestion from your big rocks and events. Tick them off tonight in the Evening Reflection card.',
-  },
   'planner.rocks': {
     title: 'Big rocks',
     text: 'The big rocks you chose for this week in Compass that have no time booked yet. Put them in your days first, as Covey teaches. Already done one? Tick its circle.',
@@ -133,7 +129,7 @@ export const HELP = {
   },
   'planner.wrapup': {
     title: 'Close the day',
-    text: 'Before bed, move unfinished events to tomorrow, carry your unfinished Top 3 over, and write a line about the day. Each row ticks itself once it is done.',
+    text: 'Before bed, move unfinished events to tomorrow and write a line about the day. Each row ticks itself once it is done.',
   },
   'planner.partnerweek': {
     title: 'Their week',

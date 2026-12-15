@@ -41,17 +41,10 @@ export async function GET(request: Request) {
 
       const taskCount = buildDayTasks({ dateKey: today, userId: user.id, dayRows, recurringRows }).length;
       const lang: Language = user.user_metadata?.language === 'fr' ? 'fr' : 'en';
-      // Top 3 not chosen yet (or the table not there yet): ask for it
-      const { data: top3 } = await serviceSupabase
-        .from('planner_priorities').select('items').eq('user_id', user.id).eq('day', today).maybeSingle();
-      const hasTop3 = Array.isArray(top3?.items) && top3.items.length > 0;
-      const message = [
-        taskCount > 0
-          ? translate(lang, 'You have {n} {n:activity|activities} planned for today.', { n: taskCount })
-          : translate(lang, 'Check your planner for today.'),
-        hasTop3 ? '' : translate(lang, 'Pick your Top 3 for the day.'),
-      ].filter(Boolean).join(' ');
-      
+      const message = taskCount > 0
+        ? translate(lang, 'You have {n} {n:activity|activities} planned for today.', { n: taskCount })
+        : translate(lang, 'Check your planner for today.');
+
       await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || 'https://mastery.samuelgyasi.com'}/api/notifications/send-internal`, {
         method: 'POST',
         headers: { 
