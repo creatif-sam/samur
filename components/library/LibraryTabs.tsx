@@ -9,19 +9,8 @@ import { JSX, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { BookOpen, Rss, Sparkles } from 'lucide-react';
 
-// Optimized classes for Theme support
-const triggerClass =
-  'flex items-center justify-center gap-2 rounded-xl px-3 py-2 transition-all duration-300 ' +
-  'text-muted-foreground hover:text-foreground ' +
-  // Light Mode Active
-  'data-[state=active]:text-violet-600 data-[state=active]:bg-violet-100/60 ' +
-  'data-[state=active]:shadow-[0_2px_10px_rgba(139,92,246,0.2)] ' +
-  // Dark Mode Active
-  'dark:data-[state=active]:text-violet-400 dark:data-[state=active]:bg-violet-500/10 ' +
-  'dark:data-[state=active]:shadow-none dark:data-[state=active]:ring-1 dark:data-[state=active]:ring-violet-500/30';
-
-const labelClass =
-  'text-sm font-black uppercase tracking-widest'; // Matches your PWA aesthetic
+// The same tab bar as the Spirit page (app/protected/posts)
+const triggerClass = 'gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold hover:text-foreground';
 
 const TABS = ['read', 'feed', 'creative'] as const;
 type TabKey = (typeof TABS)[number];
@@ -42,20 +31,20 @@ export default function LibraryTabs(): JSX.Element {
 
   return (
     <Tabs value={tab} onValueChange={v => setTab(v as TabKey)} className="w-full transition-colors duration-300">
-      <TabsList className="grid grid-cols-3 gap-1.5 p-1.5 bg-muted/50 dark:bg-zinc-900/50 backdrop-blur-md rounded-2xl border border-border/50">
+      <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-2xl bg-muted/50 p-1">
         <TabsTrigger value="read" className={triggerClass}>
-          <BookOpen className="w-4 h-4" />
-          <span className={labelClass}>{tr('Read')}</span>
+          <BookOpen className="w-3.5 h-3.5" />
+          {tr('Read')}
         </TabsTrigger>
 
         <TabsTrigger value="feed" className={triggerClass}>
-          <Rss className="w-4 h-4" />
-          <span className={labelClass}>{tr('Feed')}</span>
+          <Rss className="w-3.5 h-3.5" />
+          {tr('Feed')}
         </TabsTrigger>
 
         <TabsTrigger value="creative" className={triggerClass}>
-          <Sparkles className="w-4 h-4" />
-          <span className={labelClass}>{tr('Create')}</span>
+          <Sparkles className="w-3.5 h-3.5" />
+          {tr('Create')}
         </TabsTrigger>
       </TabsList>
 
