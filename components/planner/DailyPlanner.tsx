@@ -29,6 +29,7 @@ import PlannerTodos, { type PlannerTodo } from './PlannerTodos'
 import PlannerTemplates, { type TemplateTask } from './PlannerTemplates'
 import { addDays, parseDateKey, toLocalDateKey } from '@/lib/dates'
 import { fetchDayRows, fetchRecurringRows } from '@/lib/planner/queries'
+import { loadMonth, monthBounds, type MonthTasks } from '@/lib/planner/month'
 import { dequeueDay, isNetworkError, queueDay, queuedDay, queuedDays, type QueuedDay } from '@/lib/planner/offline'
 import {
   buildDayTasks,
@@ -36,7 +37,6 @@ import {
   nextFreeSlot,
   sortByStart,
   tasksToStore,
-  type PlannerDayRow,
   type PlannerTask,
 } from '@/lib/planner/tasks'
 
@@ -105,7 +105,7 @@ export default function DailyPlanner() {
   const [weekData, setWeekData] = useState<WeekDay[]>([])
   const [schedulingRock, setSchedulingRock] = useState<WeeklyRock | null>(null)
   const [quickText, setQuickText] = useState('')
-  const [taskDays, setTaskDays] = useState<Set<string>>(new Set())
+  const [monthData, setMonthData] = useState<MonthTasks>({})
   const [schedulingForDate, setSchedulingForDate] = useState<string | null>(null)
   const [modalStart, setModalStart] = useState<number | null>(null)
   const [schedulingTodo, setSchedulingTodo] = useState<PlannerTodo | null>(null)
@@ -131,6 +131,9 @@ export default function DailyPlanner() {
     if (!loading) counts[dateKey] = shownTasks.length
     return counts
   }, [weekData, doneRockIds, loading, dateKey, shownTasks])
+
+  // Events per day for the month view; here too the day on screen comes from the screen
+  const monthTasks = useMemo(() => (loading ? monthData : { ...monthData, [dateKey]: shownTasks }), [monthData, loading, dateKey, shownTasks])
 
   // Latest state for async callbacks (debounced saves, undo actions)
   const stateRef = useRef<DaySnapshot & { loadedDateKey: string | null; userId: string | null }>(null!)
@@ -176,9 +179,17 @@ export default function DailyPlanner() {
 
   useEffect(() => { init() }, [])
   useEffect(() => { if (userId) loadDay() }, [dateKey, userId, partnerId])
+  // The month view; weekData is new after each planner save, so this reloads then too
+  const monthKey = monthBounds(dateKey).start
   useEffect(() => {
-    if (view === 'monthly' && userId) loadTaskDays(selectedDate.getFullYear(), selectedDate.getMonth())
-  }, [view, userId, tasks])
+    if (view !== 'monthly' || !userId) return
+    let live = true
+    loadMonth(supabase, userId, monthKey, partnerId).then(
+      days => { if (live) setMonthData(prev => ({ ...prev, ...days })) },
+      err => console.error('Failed to load month', err),
+    )
+    return () => { live = false }
+  }, [view, userId, partnerId, monthKey, weekData]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The week's rocks and events, refreshed after planner saves (debounced: text saves fire it too)
   useEffect(() => {
@@ -310,36 +321,6 @@ export default function DailyPlanner() {
       }
       console.error('Failed to load planner day', err)
       setLoadError(true)
-    }
-  }
-
-  async function loadTaskDays(year: number, month: number) {
-    if (!userId) return
-    const ids = partnerId ? [userId, partnerId] : [userId]
-    const start = toLocalDateKey(new Date(year, month, 1))
-    const end = toLocalDateKey(new Date(year, month + 1, 0))
-
-    try {
-      const [{ data, error }, recurringRows] = await Promise.all([
-        supabase
-          .from('planner_days')
-          .select('day, user_id, tasks')
-          .in('user_id', ids)
-          .gte('day', start)
-          .lte('day', end),
-        fetchRecurringRows(supabase, ids, end),
-      ])
-      if (error) throw error
-
-      const rows = (data ?? []) as PlannerDayRow[]
-      const days = new Set<string>()
-      for (let key = start; key <= end; key = addDays(key, 1)) {
-        const dayRows = rows.filter(r => r.day === key)
-        if (buildDayTasks({ dateKey: key, userId, dayRows, recurringRows }).length > 0) days.add(key)
-      }
-      setTaskDays(days)
-    } catch (err) {
-      console.error('Failed to load month', err)
     }
   }
 
@@ -708,7 +689,6 @@ export default function DailyPlanner() {
           toast.success(tr('Event scheduled for {value}', { value: formatDateKey(targetDay) }))
           completeScheduledTodo(todo)
         }
-        if (view === 'monthly') loadTaskDays(selectedDate.getFullYear(), selectedDate.getMonth())
         return
       }
       if (task.recurring) task.source_day = dateKey
@@ -915,14 +895,11 @@ export default function DailyPlanner() {
         <MonthCalendar
           selectedDate={selectedDate}
           onDateSelect={setSelectedDate}
-          onClose={() => setView('daily')}
-          onAddEvent={() => setTaskModalHour(new Date().getHours())}
-          taskDays={taskDays}
-          onMonthChange={loadTaskDays}
-          tasks={loading ? [] : shownTasks}
-          completedTaskIds={completedTaskIds}
-          visionsMap={visionsMap}
+          days={monthTasks}
+          ready={!loading}
           rolesMap={rolesMap}
+          onOpenDay={() => setView('daily')}
+          onPlan={start => openNewTask(start ?? nextSlot(shownTasks, dateKey))}
         />
       ) : (
         <>
@@ -1159,13 +1136,16 @@ export default function DailyPlanner() {
         </>
       )}
 
-      <button
-        onClick={() => setTaskModalHour(new Date().getHours())}
-        disabled={loading}
-        className="fixed bottom-[100px] right-6 w-16 h-16 bg-white dark:bg-slate-800 shadow-[0_12px_40px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.4)] border border-slate-50 dark:border-slate-700 rounded-full flex items-center justify-center hover:scale-110 active:scale-90 transition-all z-40 disabled:opacity-60"
-      >
-        <Plus className="w-9 h-9 text-slate-800 dark:text-slate-200" strokeWidth={1.5} />
-      </button>
+      {/* The month view has its own add button, next to the day */}
+      {view !== 'monthly' && (
+        <button
+          onClick={() => setTaskModalHour(new Date().getHours())}
+          disabled={loading}
+          className="fixed bottom-[100px] right-6 w-16 h-16 bg-white dark:bg-slate-800 shadow-[0_12px_40px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.4)] border border-slate-50 dark:border-slate-700 rounded-full flex items-center justify-center hover:scale-110 active:scale-90 transition-all z-40 disabled:opacity-60"
+        >
+          <Plus className="w-9 h-9 text-slate-800 dark:text-slate-200" strokeWidth={1.5} />
+        </button>
+      )}
 
       {(taskModalHour !== null || editingTask) && (
         <TaskModal

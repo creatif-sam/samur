@@ -1,273 +1,202 @@
 'use client'
 
-import type { RoleLike } from '@/lib/planner/roleLinks'
-import { appLocale } from '@/lib/i18n'
+import { useMemo } from 'react'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useTranslation } from '@/contexts/TranslationContext'
-import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, ArrowRight, Check, Plus } from 'lucide-react'
-import type { PlannerTask } from './DailyPlanner'
-
-type Vision = { id: string; title: string; emoji: string }
+import { appLocale } from '@/lib/i18n'
+import { addDays, parseDateKey, toLocalDateKey } from '@/lib/dates'
+import type { RoleLike } from '@/lib/planner/roleLinks'
+import { weekStart } from '@/lib/roles'
+import { weekDays } from '@/lib/planner/week'
+import { busyMinutes, formatDuration, formatMinutes, sortByStart } from '@/lib/planner/tasks'
+import { dayBar, daysOfMonth, heatStep, monthStats, openHours, shiftMonth, type MonthTasks } from '@/lib/planner/month'
 
 interface MonthCalendarProps {
   selectedDate: Date
   onDateSelect: (date: Date) => void
-  onClose: () => void
-  onAddEvent?: () => void
-  taskDays?: Set<string>
-  onMonthChange?: (year: number, month: number) => void
-  tasks?: PlannerTask[]
-  completedTaskIds?: string[]
-  visionsMap?: Record<string, Vision>
-  rolesMap?: Record<string, RoleLike>
+  // Events by day; a day that hasn't loaded yet is left out
+  days: MonthTasks
+  // False while the chosen day still loads: nothing can be added to it yet
+  ready: boolean
+  rolesMap: Record<string, RoleLike>
+  onOpenDay: () => void
+  // Opens the editor, at this time of the chosen day or at its next free one
+  onPlan: (startMinutes?: number) => void
 }
 
-const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+// From a free day to a full one
+const HEAT = [
+  'bg-slate-500/10 text-slate-600 dark:text-slate-400',
+  'bg-blue-100 text-blue-900 dark:bg-[#1d3563] dark:text-blue-100',
+  'bg-[#a4c5fd] text-blue-950 dark:bg-[#2350a5] dark:text-white',
+  'bg-blue-600 text-white dark:bg-[#2f6fe4]',
+  'bg-blue-900 text-white dark:bg-[#a9cbff] dark:text-slate-900',
+]
+const NO_ROLE = '#64748b'
 
-export default function MonthCalendar({
-  selectedDate,
-  onDateSelect,
-  onClose,
-  onAddEvent,
-  taskDays = new Set(),
-  onMonthChange,
-  tasks = [],
-  completedTaskIds = [],
-  visionsMap = {},
-  rolesMap = {},
-}: MonthCalendarProps) {
+// The month by how full each day is, then the chosen day as a bar with its free hours
+export default function MonthCalendar({ selectedDate, onDateSelect, days, ready, rolesMap, onOpenDay, onPlan }: MonthCalendarProps) {
   const { tr } = useTranslation()
-  const [viewYear, setViewYear] = useState(selectedDate.getFullYear())
-  const [viewMonth, setViewMonth] = useState(selectedDate.getMonth())
 
-  const today = new Date()
+  const selectedKey = toLocalDateKey(selectedDate)
+  const todayKey = toLocalDateKey(new Date())
+  const pick = (key: string) => onDateSelect(parseDateKey(key))
+  const format = (key: string, options: Intl.DateTimeFormatOptions) => parseDateKey(key).toLocaleDateString(appLocale(), options)
+  const weekdayShort = (key: string) => format(key, { weekday: 'short' }).replace('.', '')
+  const shortDay = (key: string | null) => (key ? `${weekdayShort(key)} ${parseDateKey(key).getDate()}` : '–')
+  const events = (n: number) => (n === 0 ? tr('No events') : tr('{tasksCount} {tasksCount:event|events}', { tasksCount: n }))
 
-  const cells = useMemo(() => {
-    const firstDay = new Date(viewYear, viewMonth, 1)
-    let startOffset = firstDay.getDay() - 1 // Mon-based: Mon=0 … Sun=6
-    if (startOffset < 0) startOffset = 6
-    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-    const total = Math.ceil((startOffset + daysInMonth) / 7) * 7
-    return Array.from({ length: total }, (_, i) => {
-      const d = i - startOffset + 1
-      if (d < 1 || d > daysInMonth) return null
-      return new Date(viewYear, viewMonth, d)
-    })
-  }, [viewYear, viewMonth])
+  const month = daysOfMonth(selectedKey)
+  const loaded = month.every(d => days[d])
+  const stats = useMemo(() => monthStats(daysOfMonth(selectedKey), days, todayKey), [selectedKey, days, todayKey])
+  const past = month[month.length - 1] < todayKey
+  const current = month.includes(todayKey)
 
-  function parseMinutes(time: string) {
-    const [h, m] = time.split(':').map(Number)
-    return h * 60 + (m || 0)
-  }
+  const tasks = days[selectedKey]
+  const bar = useMemo(() => dayBar(sortByStart(tasks ?? [])), [tasks])
+  const open = tasks ? openHours(tasks, selectedKey) : []
+  const weekday = format(selectedKey, { weekday: 'long' })
+  const near = selectedKey === todayKey ? tr('Today')
+    : selectedKey === addDays(todayKey, 1) ? tr('Tomorrow')
+    : selectedKey === addDays(todayKey, -1) ? tr('Yesterday')
+    : null
+  const dayTitle = near ? `${near}, ${weekday} ${selectedDate.getDate()}` : `${weekday} ${format(selectedKey, { day: 'numeric', month: 'long' })}`
 
-  function sameDay(a: Date, b: Date) {
-    return (
-      a.getFullYear() === b.getFullYear() &&
-      a.getMonth() === b.getMonth() &&
-      a.getDate() === b.getDate()
-    )
-  }
-
-  function navigate(delta: number) {
-    let m = viewMonth + delta
-    let y = viewYear
-    if (m < 0) { m = 11; y-- }
-    if (m > 11) { m = 0; y++ }
-    setViewMonth(m)
-    setViewYear(y)
-    onMonthChange?.(y, m)
-  }
-
-  function jumpToToday() {
-    setViewYear(today.getFullYear())
-    setViewMonth(today.getMonth())
-    onMonthChange?.(today.getFullYear(), today.getMonth())
-  }
-
-  const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString(appLocale() ?? 'en-US', {
-    month: 'long',
-    year: 'numeric',
-  })
-
-  const isViewingToday =
-    viewYear === today.getFullYear() && viewMonth === today.getMonth()
+  const arrow = 'grid h-11 w-11 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-500/10 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+  const pill = 'h-9 whitespace-nowrap rounded-full bg-blue-100/70 px-3.5 text-[13px] font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25'
+  const stat = 'block text-lg font-bold leading-snug text-slate-900 first-letter:uppercase dark:text-slate-100'
+  const statLabel = 'block text-xs text-slate-600 dark:text-slate-400'
 
   return (
-    <div className="px-5 pt-4 pb-8">
-      {/* Month header */}
-      <div className="flex items-center justify-between mb-5">
-        <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-          {monthLabel}
+    <div className="px-2 pb-8 pt-2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 pl-1.5 text-2xl font-bold leading-tight tracking-tight text-slate-900 dark:text-slate-100">
+          <span className="inline-block first-letter:uppercase">{format(selectedKey, { month: 'long' })}</span>{' '}
+          <span className="font-medium text-slate-600 dark:text-slate-400">{selectedDate.getFullYear()}</span>
         </h2>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => navigate(-1)}
-            className="p-2 rounded-2xl bg-white/50 dark:bg-slate-800/50 active:scale-90 transition-all"
-          >
-            <ChevronLeft className="w-5 h-5 text-slate-500 dark:text-slate-400" />
-          </button>
-          <button
-            onClick={() => navigate(1)}
-            className="p-2 rounded-2xl bg-white/50 dark:bg-slate-800/50 active:scale-90 transition-all"
-          >
-            <ChevronRight className="w-5 h-5 text-slate-500 dark:text-slate-400" />
-          </button>
+        <div className="flex shrink-0 items-center">
+          <button onClick={() => pick(shiftMonth(selectedKey, -1))} aria-label={tr('Previous month')} className={arrow}><ChevronLeft size={20} /></button>
+          <button onClick={() => pick(shiftMonth(selectedKey, 1))} aria-label={tr('Next month')} className={arrow}><ChevronRight size={20} /></button>
         </div>
       </div>
 
-      {/* Day-of-week headers */}
-      <div className="grid grid-cols-7 mb-2">
-        {DAYS.map(d => (
-          <div
-            key={d}
-            className="text-center text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest py-1"
-          >
-            {d}
+      <div className={`mt-3 flex justify-between gap-3 px-1.5 transition-opacity ${loaded ? '' : 'invisible opacity-0'}`}>
+        <div>
+          <span className={stat}>{stats.free}</span>
+          <span className={statLabel}>{current ? tr('{n:free day left|free days left}', { n: stats.free }) : tr('{n:free day|free days}', { n: stats.free })}</span>
+        </div>
+        {past ? (
+          <div>
+            <span className={stat}>{formatDuration(stats.booked)}</span>
+            <span className={statLabel}>{tr('time booked')}</span>
           </div>
-        ))}
+        ) : (
+          <button disabled={!stats.nextFree} onClick={() => stats.nextFree && pick(stats.nextFree)} className="text-left">
+            <span className={stat}>{shortDay(stats.nextFree)}</span>
+            <span className={statLabel}>{tr('next free day')}</span>
+          </button>
+        )}
+        <button disabled={!stats.busiest} onClick={() => stats.busiest && pick(stats.busiest)} className="text-left">
+          <span className={stat}>{shortDay(stats.busiest)}</span>
+          <span className={statLabel}>{tr('busiest day')}</span>
+        </button>
       </div>
 
-      {/* Calendar grid */}
-      <div className="grid grid-cols-7 gap-y-1">
-        {cells.map((day, i) => {
-          if (!day) return <div key={`e-${i}`} className="aspect-square" />
+      <div className="mt-4 grid grid-cols-7 text-center text-xs font-medium text-slate-600 dark:text-slate-400" aria-hidden="true">
+        {weekDays(weekStart(selectedKey)).map(day => <span key={day}>{weekdayShort(day)}</span>)}
+      </div>
 
-          const isToday = sameDay(day, today)
-          const isSelected = sameDay(day, selectedDate)
-          const dateKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
-          const hasTasks = taskDays.has(dateKey)
-
+      <div className="mt-2 grid grid-cols-7 gap-[5px]">
+        {month.map((day, i) => {
+          const on = day === selectedKey
+          const list = days[day]
+          const minutes = busyMinutes(list ?? [])
           return (
             <button
-              key={dateKey}
-              onClick={() => onDateSelect(day)}
-              className={`flex flex-col items-center justify-center aspect-square rounded-2xl text-[13px] font-bold transition-all active:scale-90
-                ${isSelected
-                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm'
-                  : isToday
-                  ? 'ring-2 ring-violet-500 text-violet-600 dark:text-violet-400 bg-violet-50/50 dark:bg-violet-900/20'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-800/50'
-                }
-              `}
+              key={day}
+              onClick={() => pick(day)}
+              aria-pressed={on}
+              aria-current={day === todayKey ? 'date' : undefined}
+              aria-label={[
+                format(day, { weekday: 'long', day: 'numeric', month: 'long' }),
+                list && events(list.length),
+                minutes > 0 && tr('{time} booked', { time: formatDuration(minutes) }),
+              ].filter(Boolean).join(', ')}
+              style={i === 0 ? { gridColumnStart: parseDateKey(day).getDay() + 1 } : undefined}
+              className={`h-[47px] rounded-xl text-[15px] font-semibold tabular-nums transition-colors ${HEAT[heatStep(minutes, stats.busiestMinutes)]} ${on ? 'outline outline-2 outline-offset-2 outline-slate-900 dark:outline-slate-100' : ''} ${day === todayKey ? 'underline decoration-2 underline-offset-4' : ''}`}
             >
-              <span>{day.getDate()}</span>
-              {hasTasks && (
-                <div
-                  className={`w-1 h-1 rounded-full mt-0.5 ${
-                    isSelected ? 'bg-white/60' : 'bg-violet-500'
-                  }`}
-                />
-              )}
+              {parseDateKey(day).getDate()}
             </button>
           )
         })}
       </div>
 
-      {/* Jump to today */}
-      {!isViewingToday && (
-        <button
-          onClick={jumpToToday}
-          className="mt-4 w-full text-[12px] font-bold text-violet-500 dark:text-violet-400 py-2 active:opacity-70 transition-all"
-        >
-          {tr('Jump to today')}
-        </button>
-      )}
-
-      {/* Day plan panel */}
-      <div className={`border-t border-slate-200/60 dark:border-slate-700/60 ${!isViewingToday ? 'mt-2 pt-5' : 'mt-6 pt-5'}`}>
-        {/* Day header — full width */}
-        <div className="mb-4">
-          <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">
-            {sameDay(selectedDate, today) ? tr('Today') : selectedDate.toLocaleDateString(appLocale() ?? 'en-US', { weekday: 'long' })}
-          </p>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-black text-slate-900 dark:text-white tabular-nums leading-none">
-              {selectedDate.getDate()}
-            </span>
-            <span className="text-[13px] text-slate-400 dark:text-slate-500 font-semibold">
-              {selectedDate.toLocaleDateString(appLocale() ?? 'en-US', { weekday: 'long', month: 'long' })}
-            </span>
-            <span className="ml-auto text-[11px] text-slate-400 dark:text-slate-500 font-medium">
-              {tr('{tasksCount} {tasksCount:event|events}', { tasksCount: tasks.length })}
-            </span>
-          </div>
+      {/* "Today" sits here so the month's name above keeps its full width */}
+      <div className="mt-2.5 flex h-9 items-center justify-between">
+        {selectedKey !== todayKey ? <button onClick={() => pick(todayKey)} className={pill}>{tr('Today')}</button> : <span />}
+        <div className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400" aria-hidden="true">
+          <span className="mr-1">{tr('Free')}</span>
+          {HEAT.map(color => <span key={color} className={`h-4 w-4 rounded-[5px] ${color}`} />)}
+          <span className="ml-1">{tr('Full')}</span>
         </div>
+      </div>
 
-        {/* Action buttons row */}
-        <div className="flex gap-2 mb-5">
-          {onAddEvent && (
-            <button
-              onClick={onAddEvent}
-              className="flex-1 flex items-center justify-center gap-1.5 bg-violet-600 hover:bg-violet-700 text-white text-[13px] font-bold px-4 py-2.5 rounded-2xl active:scale-95 transition-all shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              {tr('Add event')}
-            </button>
-          )}
+      <section className="mt-2.5 border-t border-slate-500/15 px-1.5 pt-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <button onClick={onOpenDay} title={tr('Open plan')} className="group min-w-0 text-left">
+            <span className="flex items-center gap-1 text-lg font-bold leading-snug tracking-tight text-slate-900 dark:text-slate-100">
+              <span className="inline-block min-w-0 first-letter:uppercase">{dayTitle}</span>
+              <ChevronRight size={18} className="shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 dark:text-slate-400" aria-hidden="true" />
+            </span>
+            <span className="block min-h-5 text-[13px] text-slate-600 dark:text-slate-400">
+              {tasks && [events(tasks.length), tasks.length > 0 && tr('{time} booked', { time: formatDuration(busyMinutes(tasks)) })].filter(Boolean).join(' · ')}
+            </span>
+          </button>
           <button
-            onClick={onClose}
-            className="flex-1 flex items-center justify-center gap-1.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[13px] font-bold px-4 py-2.5 rounded-2xl active:scale-95 transition-all shadow-sm"
+            onClick={() => onPlan()}
+            disabled={!ready}
+            aria-label={tr('Add event')}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-blue-700 active:scale-95 disabled:opacity-50"
           >
-            {tr('Open plan')}
-            <ArrowRight className="w-4 h-4" />
+            <Plus size={20} />
           </button>
         </div>
 
-        {/* Task list */}
-        {tasks.length === 0 ? (
-          <p className="text-center text-[13px] text-slate-400 dark:text-slate-500 py-6 font-medium">
-            {tr('No events scheduled')}
-          </p>
-        ) : (
-          <div className="space-y-2 pb-4">
-            {[...tasks]
-              .sort((a, b) => parseMinutes(a.start) - parseMinutes(b.start))
-              .map((task) => {
-                const isDone = completedTaskIds.includes(task.id)
-                const role = task.role_id ? rolesMap[task.role_id] : null
-                const vision = !task.role_id && task.vision_id ? visionsMap[task.vision_id] : null
-                return (
-                  <div
-                    key={task.id}
-                    className="bg-white/70 dark:bg-slate-800/70 backdrop-blur-sm rounded-2xl px-4 py-3 flex items-center gap-3 border border-white/50 dark:border-slate-700/40"
-                  >
-                    {/* Time column */}
-                    <div className="shrink-0 text-center min-w-[42px]">
-                      <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 tabular-nums leading-tight">{task.start}</p>
-                      <div className="w-px h-3 bg-slate-200 dark:bg-slate-700 mx-auto my-0.5" />
-                      <p className="text-[10px] font-semibold text-slate-300 dark:text-slate-600 tabular-nums leading-tight">{task.end}</p>
-                    </div>
+        <div
+          role="img"
+          aria-label={bar.blocks.map(b => `${b.task.start} – ${b.task.end} ${b.task.text}`).join(', ') || tr('No events')}
+          className="relative mt-3.5 h-[30px] overflow-hidden rounded-[10px] bg-slate-500/10"
+        >
+          {bar.blocks.map(b => (
+            <span
+              key={b.task.id}
+              title={`${b.task.start} – ${b.task.end} · ${b.task.text}`}
+              className="absolute inset-y-0 rounded-lg"
+              style={{ left: `${b.left}%`, width: `calc(${b.width}% - 2px)`, backgroundColor: (b.task.role_id && rolesMap[b.task.role_id]?.color) || NO_ROLE }}
+            />
+          ))}
+        </div>
+        <div className="mt-1.5 flex justify-between text-xs tabular-nums text-slate-600 dark:text-slate-400" aria-hidden="true">
+          {bar.hours.map(h => <span key={h}>{formatMinutes(h)}</span>)}
+        </div>
 
-                    {/* Divider */}
-                    <div className="w-px self-stretch bg-slate-200/70 dark:bg-slate-700/70 shrink-0" />
-
-                    {/* Content */}
-                    <div className="min-w-0 flex-1">
-                      <p className={`text-[14px] font-bold text-slate-900 dark:text-white truncate ${isDone ? 'line-through opacity-40' : ''}`}>
-                        {task.text}
-                      </p>
-                      {role && (
-                        <div className="flex items-center gap-1 mt-0.5">
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: role.color }} />
-                          <span className="text-[9px]">{role.emoji}</span>
-                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">{tr(role.name)}</span>
-                        </div>
-                      )}
-                      {vision && (
-                        <div className="flex items-center gap-1 mt-0.5">
-                          <span className="text-[9px]">{vision.emoji}</span>
-                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">{tr(vision.title)}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {isDone && <Check className="w-4 h-4 text-emerald-500 shrink-0" />}
-                  </div>
-                )
-              })}
-          </div>
+        {open.length > 0 && (
+          <ul className="mt-2">
+            {open.map(g => (
+              <li key={g.start} className="flex min-h-[46px] items-center gap-2.5">
+                <span className="shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums text-slate-900 dark:text-slate-100">{formatMinutes(g.start)} – {formatMinutes(g.end)}</span>
+                <span className="min-w-0 flex-1 text-right text-[13px] leading-tight text-slate-600 dark:text-slate-400">{tr('{time} free', { time: formatDuration(g.end - g.start) })}</span>
+                <button onClick={() => onPlan(g.start)} disabled={!ready} aria-label={`${tr('Plan')} ${formatMinutes(g.start)} – ${formatMinutes(g.end)}`} className={pill}>
+                  {tr('Plan')}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
+        {tasks && open.length === 0 && selectedKey >= todayKey && (
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">{tr('No free hour left')}</p>
+        )}
+      </section>
     </div>
   )
 }

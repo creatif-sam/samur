@@ -14,17 +14,21 @@ export interface WeekDay {
 
 export const weekDays = (start: string) => Array.from({ length: 7 }, (_, i) => addDays(start, i))
 
-// One ranged query for the week, plus the recurring series once
-export async function loadWeek(supabase: SupabaseClient, userId: string, start: string, partnerId?: string | null): Promise<WeekDay[]> {
+export const loadWeek = (supabase: SupabaseClient, userId: string, start: string, partnerId?: string | null) =>
+  loadDays(supabase, userId, start, addDays(start, 6), partnerId)
+
+// One ranged query for the days from `start` to `end`, plus the recurring series once
+export async function loadDays(supabase: SupabaseClient, userId: string, start: string, end: string, partnerId?: string | null): Promise<WeekDay[]> {
   const ids = partnerId ? [userId, partnerId] : [userId]
-  const end = addDays(start, 6)
   const [{ data, error }, recurringRows] = await Promise.all([
     supabase.from('planner_days').select('day, user_id, tasks, completed_task_ids').in('user_id', ids).gte('day', start).lte('day', end),
     fetchRecurringRows(supabase, ids, end),
   ])
   if (error) throw error
   const rows = (data ?? []) as (PlannerDayRow & { completed_task_ids?: string[] | null })[]
-  return weekDays(start).map(day => {
+  const days: string[] = []
+  for (let day = start; day <= end; day = addDays(day, 1)) days.push(day)
+  return days.map(day => {
     const dayRows = rows.filter(r => r.day === day)
     const own = dayRows.find(r => r.user_id === userId)
     const partner = partnerId ? dayRows.find(r => r.user_id === partnerId) : undefined
