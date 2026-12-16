@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Plus, RefreshCw } from 'lucide-react'
 import { formatDuration, formatMinutes, freeGaps, taskSpan, type PlannerTask } from '@/lib/planner/tasks'
 import { taskLook, type RoleLike } from '@/lib/planner/roleLinks'
+import { stepCount, stepsOn } from '@/lib/planner/steps'
 import { moveBy, pxToMinutes, resizeBy, snap } from '@/lib/planner/drag'
 
 const HOUR_PX = 56
@@ -14,6 +15,7 @@ const LONG_PRESS_MS = 350   // hold this long on an event to pick it up
 const SLOP_PX = 8           // moving further first means the finger is scrolling
 
 interface Props {
+  dateKey: string
   rolesMap?: Record<string, RoleLike>
   tasks: PlannerTask[]
   completedTaskIds: string[]
@@ -65,6 +67,7 @@ function layout(tasks: PlannerTask[], dayEnd: number): Placed[] {
 }
 
 export default function PlannerTimeline({
+  dateKey,
   rolesMap = {}, tasks,
   completedTaskIds,
   partnerCompletedIds,
@@ -258,6 +261,7 @@ export default function PlannerTimeline({
         const end = shown ? Math.min(shown.end, Math.max(dayEnd, shown.start + 15)) : placedEnd
         const height = Math.max(top(end) - top(start) - 3, 26)
         const compact = height < 44
+        const steps = stepCount(isPartnerTask ? [] : stepsOn(task, dateKey))
         const draggable = !isPartnerTask && !!onMove
         return (
           <div
@@ -281,6 +285,7 @@ export default function PlannerTimeline({
                   <p className="text-[10px] font-semibold text-white/70 tabular-nums mt-0.5 flex items-center gap-1">
                     {dragged && isDragged ? `${dragged.start}–${dragged.end}` : `${task.start}–${task.end}`}
                     {task.recurring && <RefreshCw className="w-2.5 h-2.5" />}
+                    {steps.n > 0 && <span aria-label={tr('{done} of {n} {n:task|tasks}', steps)} className="text-white/90">· {steps.done}/{steps.n}</span>}
                   </p>
                 )}
               </div>

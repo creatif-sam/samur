@@ -40,6 +40,7 @@ import {
   withException,
   type PlannerTask,
 } from '@/lib/planner/tasks'
+import { carrySteps, stepsOn, withSteps, type StepChange } from '@/lib/planner/steps'
 
 export type { PlannerTask } from '@/lib/planner/tasks'
 
@@ -527,6 +528,28 @@ export default function DailyPlanner() {
   const toggleCompleteRef = useRef(toggleComplete)
   toggleCompleteRef.current = toggleComplete
 
+  // The tasks under an event, for that day only. An Undo can come once another day is on screen.
+  function changeSteps(task: PlannerTask, change: StepChange) {
+    if (loading || !userId) return
+    const day = dateKey
+    const apply = (t: PlannerTask) => withSteps(t, day, change(stepsOn(t, day)))
+    const s = stateRef.current
+    const onScreen = s.dateKey === day && s.loadedDateKey === day
+    const updated = s.tasks.map(t => (t.id === task.id ? apply(t) : t))
+    if (onScreen) setTasks(updated)
+    if (onScreen && (!task.recurring || (task.source_day ?? day) === day)) {
+      saveNow({ tasks: updated })
+      return
+    }
+    // A repeating event is stored in the day it started on
+    const write = () => task.recurring
+      ? mutateSeries(task, apply)
+      : mutateRow(day, row => ({ ...row, tasks: row.tasks.map(t => (t.id === task.id ? apply(t) : t)) }))
+    enqueue(() => write().then(() => true), trNow("Couldn't save your tasks. Check your connection.")).then(ok => {
+      if (!ok && onScreen) setTasks(ts => ts.map(t => (t.id === task.id ? task : t)))
+    })
+  }
+
   function closeModal() {
     setTaskModalHour(null)
     setEditingTask(null)
@@ -729,7 +752,7 @@ export default function DailyPlanner() {
     // One-off task (possibly turned into a recurring one starting today)
     if (!original.recurring) {
       if (task.recurring) task.source_day = dateKey
-      const updated = tasks.map(t => (t.id === task.id ? task : t))
+      const updated = tasks.map(t => (t.id === task.id ? carrySteps(task, t, dateKey) : t))
       setTasks(updated)
       saveNow({ tasks: updated })
       return
@@ -740,7 +763,7 @@ export default function DailyPlanner() {
     flushPendingSave()
 
     if (scope === 'this') {
-      const detached: PlannerTask = { ...task, id: crypto.randomUUID(), recurring: undefined, source_day: undefined }
+      const detached = carrySteps({ ...task, id: crypto.randomUUID(), recurring: undefined, source_day: undefined }, original, dateKey)
       await enqueue(async () => {
         await mutateSeries(original, t => withException(t, dateKey))
         await mutateRow(dateKey, row => ({
@@ -751,12 +774,12 @@ export default function DailyPlanner() {
       }, trNow("Couldn't update the event."))
     } else if (task.recurring) {
       await enqueue(
-        () => mutateSeries(original, () => ({ ...task, source_day: sourceDay })),
+        () => mutateSeries(original, t => carrySteps({ ...task, source_day: sourceDay }, t, dateKey)),
         trNow("Couldn't update the recurring event."),
       )
     } else if (dateKey > sourceDay) {
       // Repeat turned off: keep past occurrences, end the series yesterday, keep today as a one-off
-      const oneOff: PlannerTask = { ...task, id: crypto.randomUUID(), source_day: undefined }
+      const oneOff = carrySteps({ ...task, id: crypto.randomUUID(), source_day: undefined }, original, dateKey)
       await enqueue(async () => {
         await mutateSeries(original, t => ({ ...t, recurring: { ...t.recurring!, until: addDays(dateKey, -1) } }))
         await mutateRow(dateKey, row => ({
@@ -767,7 +790,7 @@ export default function DailyPlanner() {
       }, trNow("Couldn't update the event."))
     } else {
       await enqueue(
-        () => mutateSeries(original, () => ({ ...task, recurring: undefined, source_day: undefined })),
+        () => mutateSeries(original, t => carrySteps({ ...task, recurring: undefined, source_day: undefined }, t, dateKey)),
         trNow("Couldn't update the event."),
       )
     }
@@ -822,7 +845,7 @@ export default function DailyPlanner() {
     flushPendingSave()
     const ok = await enqueue(async () => {
       if (task.recurring) {
-        const detached: PlannerTask = { ...task, id: crypto.randomUUID(), recurring: undefined, source_day: undefined }
+        const detached = carrySteps({ ...task, id: crypto.randomUUID(), recurring: undefined, source_day: undefined }, task, from)
         await mutateSeries(task, t => withException(t, from))
         await mutateRow(to, row => ({ ...row, tasks: [...row.tasks, detached] }))
       } else {
@@ -1046,6 +1069,7 @@ export default function DailyPlanner() {
             </>
           ) : layout === 'timeline' ? (
             <PlannerTimeline
+              dateKey={dateKey}
               rolesMap={rolesMap}
               tasks={shownTasks}
               completedTaskIds={completedTaskIds}
@@ -1064,6 +1088,9 @@ export default function DailyPlanner() {
             </div>
           ) : (
             <DayTaskCards
+              key={dateKey}
+              dateKey={dateKey}
+              onSteps={changeSteps}
               tasks={sortedTasks}
               userId={userId}
               completedTaskIds={completedTaskIds}

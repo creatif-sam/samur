@@ -24,7 +24,7 @@ export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   'goals.track': { title: 'Suivre', text: 'Change le statut, règle la progression par paliers, découpe l’objectif en étapes, ou réserve du temps dans ton agenda. Avec des étapes, les cocher fait avancer la progression.' },
 
   // ── Agenda ──
-  'planner.page': { title: 'Agenda du jour', text: 'Planifie ta journée dans Temps, ou suis ton argent dans Argent. Passe de Jour à Semaine ou Mois en haut. Dans l’horaire, maintiens un événement pour le déplacer, ou tire son bord du bas pour changer sa durée.' },
+  'planner.page': { title: 'Agenda du jour', text: 'Planifie ta journée dans Temps, ou suis ton argent dans Argent. Passe de Jour à Semaine ou Mois en haut. Dans l’horaire, maintiens un événement pour le déplacer, ou tire son bord du bas pour changer sa durée. Dans la liste, touche Ajouter des tâches sur un événement pour les petites étapes de ce jour-là.' },
   'planner.intention': { title: 'Intention du matin', text: 'Écris la chose sur laquelle tu veux te concentrer aujourd’hui. Elle s’enregistre toute seule.' },
   'planner.reflection': { title: 'Réflexion du soir', text: 'Note comment s’est passée la journée. Elle s’enregistre toute seule et apparaît dans ton bilan de la semaine.' },
   'planner.summary': { title: 'Résumé du jour', text: 'La carte ci-dessus montre les événements faits, prévus et le temps libre restant, avec une suggestion. Partager mon temps libre envoie tes créneaux à un ami.' },

@@ -16,6 +16,13 @@ export interface PlannerRecurrence {
   exceptions?: string[] // Day keys where this occurrence was deleted or detached
 }
 
+// A small task under an event, for one day (see steps.ts)
+export interface Step {
+  id: string
+  text: string
+  done: boolean
+}
+
 export interface PlannerTask {
   id: string
   text: string
@@ -31,6 +38,8 @@ export interface PlannerTask {
   source_day?: string // The day this recurring task was originally created
   recurring?: PlannerRecurrence
   reminder?: number | null // Minutes before start to notify; null = no reminder, unset = default
+  steps?: Step[] // The tasks under a one-off event
+  steps_by_day?: Record<string, Step[]> // The tasks under a repeating event, by day key
   alarm?: boolean // Ring like an alarm (stays until dismissed; rings on a loop while the app is open)
 }
 

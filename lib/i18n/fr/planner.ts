@@ -372,4 +372,11 @@ export const PLANNER: Record<string, string> = {
   "My availability · {week}": "Mes disponibilités · {week}",
   "I'm fully booked for the rest of this week. Let's find a time next week 🙏": "Je suis complet pour le reste de la semaine. Trouvons un moment la semaine prochaine 🙏",
   "Fully booked": "Complet",
+  // The tasks under an event
+  "{done} of {n} {n:task|tasks}": "{done} {done:tâche|tâches} sur {n}",
+  "Add tasks": "Ajouter des tâches",
+  "Add a task": "Ajouter une tâche",
+  "Add a task to {title}": "Ajouter une tâche à {title}",
+  "Task removed": "Tâche retirée",
+  "Couldn't save your tasks. Check your connection.": "Impossible d'enregistrer tes tâches. Vérifie ta connexion.",
 }

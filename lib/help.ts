@@ -73,7 +73,7 @@ export const HELP = {
   // ── Planner ──
   'planner.page': {
     title: 'Daily Planning',
-    text: 'Plan your day under Time, or track money under Money. Switch between Day, Week and Month at the top. On the timeline, hold an event to move it, or drag its bottom edge to change its length.',
+    text: 'Plan your day under Time, or track money under Money. Switch between Day, Week and Month at the top. On the timeline, hold an event to move it, or drag its bottom edge to change its length. In the list, tap Add tasks on an event for the small steps of that day.',
   },
   'planner.intention': {
     title: 'Morning Intention',
