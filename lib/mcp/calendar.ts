@@ -5,6 +5,7 @@ import {
   endsNextDay, formatMinutes, freeGaps, occursOn, overlapping, parseMinutes, reminderMinutes, sortByStart, taskDuration, withException,
   type PlannerRecurrence, type PlannerTask,
 } from '@/lib/planner/tasks'
+import { addStep, carrySteps, newStep, removeStep, setStepDone, stepsOn, withSteps, type StepChange } from '@/lib/planner/steps'
 import { finishedRockIds, hideFinishedRockSessions, loadDays } from '@/lib/planner/week'
 import { loadRoles, type Role } from '@/lib/roles'
 
@@ -19,6 +20,8 @@ export interface CalendarUser {
 
 // A problem the AI app can explain or correct, as opposed to something breaking
 export class CalendarError extends Error {}
+
+const MOST_TASKS = 50
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const
 export type Weekday = (typeof WEEKDAYS)[number]
@@ -38,6 +41,7 @@ export interface EventInput {
   reminder?: number | null
   role?: string
   repeat?: Repeat
+  tasks?: string[]
 }
 
 export interface EventChanges {
@@ -90,6 +94,7 @@ const isBooking = (task: PlannerTask) => task.id.startsWith('booking-')
 function describe(task: PlannerTask, day: string, completed: string[], roles: Role[]) {
   const role = roles.find(r => r.id === task.role_id)
   const reminder = reminderMinutes(task)
+  const steps = stepsOn(task, day)
   return {
     id: task.id,
     date: day,
@@ -102,6 +107,7 @@ function describe(task: PlannerTask, day: string, completed: string[], roles: Ro
     ...(role ? { role: role.name } : {}),
     ...(task.recurring ? { repeats: describeRepeat(task.recurring, task.source_day ?? day) } : {}),
     ...(isBooking(task) ? { booked_by_guest: true } : {}),
+    ...(steps.length ? { tasks: steps } : {}),
   }
 }
 
@@ -119,12 +125,12 @@ async function findRole(user: CalendarUser, name: string) {
   return role.id
 }
 
-async function findEvent(user: CalendarUser, id: string, date: string) {
+async function findEvent(user: CalendarUser, id: string, date: string, { bookings = false } = {}) {
   checkDay(date)
   const [day] = await ownDays(user, date, date)
   const task = day.tasks.find(t => t.id === id)
   if (!task) throw new CalendarError(`There is no event with that id on ${date}. Use get_schedule to find it.`)
-  if (isBooking(task)) throw new CalendarError('A guest booked this time. It can only be changed or cancelled in the Mastery app, so that the guest is told.')
+  if (isBooking(task) && !bookings) throw new CalendarError('A guest booked this time. It can only be changed or cancelled in the Mastery app, so that the guest is told.')
   return task
 }
 
@@ -187,7 +193,7 @@ export async function addEvent(user: CalendarUser, input: EventInput) {
     recurring = { interval, unit, daysOfWeek: days, ...(until ? { until } : {}) }
     if (!occursOn(recurring, input.date, input.date)) throw new CalendarError(`${input.date} is a ${weekdayOf(input.date)}, which is not one of the repeat days. Start on one of them.`)
   }
-  const task: PlannerTask = {
+  const event: PlannerTask = {
     id: crypto.randomUUID(),
     text: input.title,
     start: input.start,
@@ -199,6 +205,7 @@ export async function addEvent(user: CalendarUser, input: EventInput) {
     ...(input.role ? { role_id: await findRole(user, input.role) } : {}),
     ...(recurring ? { recurring, source_day: input.date } : {}),
   }
+  const task = withSteps(event, input.date, (input.tasks ?? []).map(newStep))
   await changeDay(user.supabase, user.userId, input.date, row => ({ ...row, tasks: [...row.tasks, task] }))
   return saved(user, task, input.date)
 }
@@ -221,7 +228,7 @@ export async function updateEvent(user: CalendarUser, id: string, date: string, 
   const end = changes.end ?? (changes.start ? formatMinutes((parseMinutes(start) + taskDuration(task)) % 1440) : task.end)
   checkTimes(start, end)
 
-  const next: PlannerTask = {
+  let next: PlannerTask = {
     ...task,
     completed: false,
     text: changes.title ?? task.text,
@@ -236,6 +243,7 @@ export async function updateEvent(user: CalendarUser, id: string, date: string, 
     next.id = crypto.randomUUID()
     delete next.recurring
     delete next.source_day
+    next = carrySteps(next, task, date)
   }
   // The new copy is saved before the old one goes, so a failure in between never loses an event
   if (task.recurring || target !== date) {
@@ -269,3 +277,40 @@ export async function deleteEvent(user: CalendarUser, id: string, date: string) 
     ...(task.recurring ? { note: 'Only this day was removed. To stop the whole series, use the Mastery app.' } : {}),
   }
 }
+
+// ---------- the tasks under an event ----------
+
+// Changes the list for one day. A repeating event keeps a list per day, in the row it started on.
+async function changeTasks(user: CalendarUser, id: string, date: string, check: (ids: Set<string>) => void, change: StepChange) {
+  // Tasks are the user's own notes, so a time booked by a guest can have them too
+  const event = await findEvent(user, id, date, { bookings: true })
+  check(new Set(stepsOn(event, date).map(s => s.id)))
+  const apply = (t: PlannerTask) => withSteps(t, date, change(stepsOn(t, date)))
+  const sourceDay = event.recurring ? event.source_day ?? date : date
+  await changeDay(user.supabase, user.userId, sourceDay, row => ({
+    ...row,
+    tasks: row.tasks.some(t => t.id === id)
+      ? row.tasks.map(t => (t.id === id ? apply(t) : t))
+      : [...row.tasks, apply({ ...event, source_day: sourceDay })], // a series whose first copy was lost
+  }))
+  const now = await findEvent(user, id, date, { bookings: true })
+  return { event: now.text, date, tasks: stepsOn(now, date) }
+}
+
+const mustExist = (wanted: string[]) => (ids: Set<string>) => {
+  const unknown = wanted.filter(id => !ids.has(id))
+  if (unknown.length) throw new CalendarError(`This event has no task with id ${unknown.join(', ')} on that day. Nothing was changed. Use get_schedule to see its tasks.`)
+}
+
+export function addTasks(user: CalendarUser, id: string, date: string, texts: string[]) {
+  const added = texts.map(newStep)
+  return changeTasks(user, id, date, ids => {
+    if (ids.size + added.length > MOST_TASKS) throw new CalendarError(`An event can hold ${MOST_TASKS} tasks at most. It has ${ids.size}.`)
+  }, steps => added.reduce((list, step) => addStep(step)(list), steps))
+}
+
+export const setTasksDone = (user: CalendarUser, id: string, date: string, taskIds: string[], done: boolean) =>
+  changeTasks(user, id, date, mustExist(taskIds), steps => taskIds.reduce((list, t) => setStepDone(t, done)(list), steps))
+
+export const deleteTasks = (user: CalendarUser, id: string, date: string, taskIds: string[]) =>
+  changeTasks(user, id, date, mustExist(taskIds), steps => taskIds.reduce((list, t) => removeStep(t)(list), steps))

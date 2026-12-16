@@ -2,8 +2,8 @@
 export const CONNECT: Record<string, string> = {
   'Connected apps': 'Applications connectées',
   'Connect {app} to your calendar?': 'Connecter {app} à ton calendrier ?',
-  'See your planner events and free time': 'Voir les événements de ton agenda et tes moments libres',
-  'Add, change and delete events': 'Ajouter, modifier et supprimer des événements',
+  'See your planner events, their tasks and your free time': 'Voir les événements de ton agenda, leurs tâches et tes moments libres',
+  'Add, change and delete events and tasks': 'Ajouter, modifier et supprimer des événements et des tâches',
   'This app runs on your computer. Only continue if you started this yourself.': 'Cette application tourne sur ton ordinateur. Continue seulement si cette demande vient de toi.',
   'What {app} reads is handled under its own privacy policy.': 'Ce que {app} lit est traité selon sa propre politique de confidentialité.',
   'You can disconnect it any time in your profile.': 'Tu peux la déconnecter à tout moment dans ton profil.',

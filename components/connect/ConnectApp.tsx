@@ -78,8 +78,8 @@ export default function ConnectApp({ seed }: { seed?: State }) {
       <h1 className="mt-4 text-xl font-bold leading-tight tracking-tight">{tr('Connect {app} to your calendar?', { app: state.app })}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{state.email}</p>
       <ul className="mt-5 list-disc space-y-1.5 pl-5 text-[15px]">
-        <li>{tr('See your planner events and free time')}</li>
-        <li>{tr('Add, change and delete events')}</li>
+        <li>{tr('See your planner events, their tasks and your free time')}</li>
+        <li>{tr('Add, change and delete events and tasks')}</li>
       </ul>
       <p className="mt-5 text-[13px] leading-relaxed text-muted-foreground">
         {state.own
