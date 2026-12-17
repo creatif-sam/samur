@@ -12,6 +12,7 @@ import { addDays, parseDateKey, toLocalDateKey } from '@/lib/dates'
 import { setEventDone } from '@/lib/planner/complete'
 import { fetchRecurringRows } from '@/lib/planner/queries'
 import { expandDays, parseMinutes, sortByStart, type PlannerDayRow, type PlannerTask } from '@/lib/planner/tasks'
+import { HABIT_ORDER } from '@/lib/home/greeting'
 import { HABITS, currentStreak, lastNDays, type HabitKey } from '@/lib/habits'
 import { isReviewDue, type MemoryVerse } from '@/lib/meditations/memoryVerse'
 import { dayReading, formatReading, getPlan, planStatus, type PlanEnrollment } from '@/lib/bible/plans'
@@ -26,7 +27,7 @@ const HISTORY_DAYS = 60
 
 type HabitData = Record<HabitKey, Set<string>>
 
-// The row of circles, in the order they are shown: a drawn icon and a short word
+// The row of circles: a drawn icon and a short word
 const LOOK: Record<HabitKey, { icon: LucideIcon; word: string }> = {
   prayer: { icon: HandHeart, word: 'Pray' },
   bible: { icon: BookOpen, word: 'Bible' },
@@ -36,7 +37,7 @@ const LOOK: Record<HabitKey, { icon: LucideIcon; word: string }> = {
 }
 
 // What to do today: the daily habits, what comes next, and the things easily forgotten
-export default function TodayView({ userId, goals }: { userId: string | null; goals: Goal[] }) {
+export default function TodayView({ userId, goals, onHabits }: { userId: string | null; goals: Goal[]; onHabits: (doneToday: ReadonlySet<HabitKey>) => void }) {
   const { tr } = useTranslation()
   const supabase = createClient()
   const now = new Date()
@@ -84,13 +85,15 @@ export default function TodayView({ userId, goals }: { userId: string | null; go
       const verseRows = (verses.data ?? []) as MemoryVerse[]
       setReviewsDue(verseRows.filter(v => isReviewDue(v, today)).length)
 
-      setHabits({
+      const found: HabitData = {
         prayer: new Set((prayer.data ?? []).map((r: { date: string }) => r.date)),
         meditation: new Set((meditations.data ?? []).map((r: { created_at: string }) => keyOf(r.created_at))),
         reading: new Set((readingLogs.data ?? []).map((r: { reading_date: string }) => r.reading_date)),
         bible: new Set((bible.data ?? []).map((r: { day: string }) => r.day)),
         verse: new Set(verseRows.map(v => v.day)),
-      })
+      }
+      setHabits(found)
+      onHabits(new Set(HABIT_ORDER.filter(k => found[k].has(today))))
 
       // First active reading plan that still has days left
       for (const e of (plans.data ?? []) as PlanEnrollment[]) {
@@ -140,8 +143,7 @@ export default function TodayView({ userId, goals }: { userId: string | null; go
   }
 
   const readingHref = plan?.first ? `/protected/bible?book=${encodeURIComponent(plan.first.book)}&chapter=${plan.first.chapter}` : '/protected/bible'
-  const order = Object.keys(LOOK)
-  const rows = [...HABITS].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map(h => ({
+  const rows = [...HABITS].sort((a, b) => HABIT_ORDER.indexOf(a.key) - HABIT_ORDER.indexOf(b.key)).map(h => ({
     ...h,
     ...LOOK[h.key],
     href: h.key === 'bible' ? readingHref : h.href,

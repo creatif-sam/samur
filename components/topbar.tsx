@@ -9,10 +9,14 @@ import { NotificationToast } from '@/components/notifications/NotificationToast'
 import { ThemeSwitcher } from '@/components/theme-switcher' // Adjust path as needed
 import Link from 'next/link'
 import Image from 'next/image'
+import { usePathname } from 'next/navigation'
+import { appLocale } from '@/lib/i18n'
 import { Search, User } from 'lucide-react'
 
 export function Topbar() {
   const { tr } = useTranslation()
+  // On Home the bar is the top of the greeting: one colour, with the date
+  const home = usePathname() === '/protected'
   const [mounted, setMounted] = useState(false)
   const [notifications, setNotifications] = useState<any[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
@@ -140,9 +144,9 @@ export function Topbar() {
     <>
       <NotificationToast notification={activePreview} onClose={() => setActivePreview(null)} />
       
-      <header className="sticky top-0 z-50 w-full px-4 py-3 flex items-center justify-between shadow-lg" style={{ background: 'linear-gradient(90deg, #7c3aed 0%, #000 100%)' }}>
-        <div className="flex items-center gap-3">
-          <Link href="/protected/profile" className="flex-shrink-0">
+      <header className={`sticky top-0 z-50 w-full px-4 py-3 flex items-center justify-between ${home ? '' : 'shadow-lg'}`} style={{ background: home ? '#4c1d95' : 'linear-gradient(90deg, #7c3aed 0%, #000 100%)' }}>
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/protected/profile" aria-label={tr('Profile')} className="-m-1.5 flex-shrink-0 p-1.5">
             {avatarUrl ? (
               <Image
                 src={avatarUrl}
@@ -157,9 +161,13 @@ export function Topbar() {
               </div>
             )}
           </Link>
-          <Link href="/protected" aria-label={tr('Go to home')} className="rounded-lg active:opacity-70 transition-opacity">
-            <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-1">Mastery</h1>
-          </Link>
+          {home ? (
+            <span className="truncate text-[15px] font-semibold text-white">{mounted ? new Date().toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) : ''}</span>
+          ) : (
+            <Link href="/protected" aria-label={tr('Go to home')} className="rounded-lg active:opacity-70 transition-opacity">
+              <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-1">Mastery</h1>
+            </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-1">
