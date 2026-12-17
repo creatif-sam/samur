@@ -1,13 +1,12 @@
 'use client'
 
-import { appLocale } from '@/lib/i18n'
 import { useTranslation } from '@/contexts/TranslationContext'
-import { HelpTip } from '@/components/ui/help-tip'
+import HomeRow from './HomeRow'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { HeartHandshake, Loader2, Pencil, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { addDays, parseDateKey, toLocalDateKey } from '@/lib/dates'
+import { addDays, toLocalDateKey } from '@/lib/dates'
 import { Modal } from '@/components/planner/tasks/Modal'
 
 type Checkin = { id: string; user_id: string; week_start: string; wins: string; struggles: string; prayer: string }
@@ -26,13 +25,14 @@ function weekStartKey(today: Date) {
 }
 
 // Weekly accountability: both partners answer three prompts, then see each other's
-export default function PartnerCheckinCard({ userId }: { userId: string | null }) {
+export default function PartnerCheckinRow({ userId }: { userId: string | null }) {
   const { tr } = useTranslation()
   const supabase = createClient()
   const now = new Date()
   const week = weekStartKey(now)
   const [partnerId, setPartnerId] = useState<string | null>(null)
-  const [partnerName, setPartnerName] = useState('your partner')
+  const [savedName, setPartnerName] = useState('')
+  const partnerName = savedName || tr('your partner')
   const [mine, setMine] = useState<Checkin | null>(null)
   const [theirs, setTheirs] = useState<Checkin | null>(null)
   const [unavailable, setUnavailable] = useState(false)
@@ -60,11 +60,14 @@ export default function PartnerCheckinCard({ userId }: { userId: string | null }
     })()
   }, [userId, week])
 
-  // Only for partners; shown from Friday, or any day once someone has shared
+  // Only for partners. It opens on Friday, or any day once someone has shared
   const dayOfWeek = now.getDay()
   const isCheckinTime = dayOfWeek === 0 || dayOfWeek >= 5
   if (!userId || !partnerId || unavailable) return null
-  if (!isCheckinTime && !mine && !theirs) return null
+  const isOpen = isCheckinTime || !!mine || !!theirs
+  const note = !isOpen ? tr('Opens Friday')
+    : !mine ? (theirs ? tr('{partnerName} has shared theirs. Share yours to see it.', { partnerName }) : tr('Wins, struggles and prayer needs'))
+    : theirs ? tr("Read {partnerName}'s", { partnerName }) : tr('Waiting for {partnerName}', { partnerName })
 
   function startEdit() {
     setForm({ wins: mine?.wins ?? '', struggles: mine?.struggles ?? '', prayer: mine?.prayer ?? '' })
@@ -100,42 +103,14 @@ export default function PartnerCheckinCard({ userId }: { userId: string | null }
     }
   }
 
-  const weekLabel = parseDateKey(week).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })
-
   return (
     <>
-      <div className="rounded-3xl border border-rose-200/70 dark:border-rose-900/40 bg-rose-50/60 dark:bg-rose-950/20 p-4 space-y-2">
-        <div className="flex items-center gap-2">
-          <HeartHandshake className="w-5 h-5 text-rose-500" />
-          <p className="text-sm font-black">{tr('Weekly check-in')}</p>
-          <HelpTip topic="home.checkin" align="left" className="-my-1" />
-          <span className="flex-1" />
-          <span className="text-[10px] text-muted-foreground">{tr('Week of {weekLabel}', { weekLabel: weekLabel })}</span>
-        </div>
-        {!mine ? (
-          <>
-            <p className="text-xs text-muted-foreground">
-              {theirs ? tr('{partnerName} has shared theirs. Share yours to see it.', { partnerName: partnerName }) : tr('Share your wins, struggles and prayer needs with {partnerName}.', { partnerName: partnerName })}
-            </p>
-            <button onClick={startEdit} className="w-full rounded-2xl bg-rose-500 text-white py-2.5 text-sm font-bold active:scale-[0.98]">
-              {tr('Share my check-in')}
-            </button>
-          </>
-        ) : (
-          <div className="flex gap-2">
-            <button
-              onClick={() => setViewing(true)}
-              disabled={!theirs}
-              className="flex-1 rounded-2xl bg-rose-500 text-white py-2.5 text-sm font-bold disabled:opacity-50 active:scale-[0.98]"
-            >
-              {theirs ? tr('Read {partnerName}\'s', { partnerName: partnerName }) : tr('Waiting for {partnerName}', { partnerName: partnerName })}
-            </button>
-            <button onClick={startEdit} aria-label={tr('Edit my check-in')} className="rounded-2xl border border-border px-3 text-muted-foreground">
-              <Pencil className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-      </div>
+      <HomeRow
+        icon={HeartHandshake}
+        title={tr('Check-in with {partnerName}', { partnerName: savedName.split(' ')[0] || partnerName })}
+        note={note}
+        onClick={!isOpen ? undefined : mine && theirs ? () => setViewing(true) : startEdit}
+      />
 
       {open && (
         <Modal onClose={() => setOpen(false)}>
@@ -180,6 +155,9 @@ export default function PartnerCheckinCard({ userId }: { userId: string | null }
                 <p className="text-sm whitespace-pre-wrap leading-relaxed">{theirs[prompt.key]}</p>
               </div>
             ))}
+            <button onClick={() => { setViewing(false); startEdit() }} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border text-sm font-semibold">
+              <Pencil className="w-4 h-4" />{tr('Edit my check-in')}
+            </button>
           </div>
         </Modal>
       )}

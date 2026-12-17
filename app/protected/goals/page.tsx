@@ -153,7 +153,7 @@ export default function GoalsPage() {
         </TabsList>
 
         {/* Your overall mission and vision: one quiet line here, tap to read or edit */}
-        <LifeStatementCard variant="goals" />
+        <LifeStatementCard />
 
         <TabsContent value="overview" className="space-y-6">
           <GoalsOverview

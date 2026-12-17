@@ -1,84 +1,61 @@
 'use client'
 
-import { useTranslation } from '@/contexts/TranslationContext'
 import { useEffect, useState } from 'react'
+import { useTranslation } from '@/contexts/TranslationContext'
 import { createClient } from '@/lib/supabase/client'
-import { Goal } from '@/lib/types'
-import DailyVerseCard from '@/components/meditations/DailyVerse'
-import HomeQuickNav from '@/components/home/HomeQuickNav'
-import GratitudeCard from '@/components/home/GratitudeCard'
-import YearThemeCard from '@/components/home/YearThemeCard'
-import LifeStatementCard from '@/components/goals/LifeStatementCard'
-import UpcomingGoalsCountdown from '@/components/home/UpcomingGoalsCountdown'
-import TodayPanel from '@/components/home/TodayPanel'
-import CurrentBookCard, { type CurrentBook } from '@/components/home/CurrentBookCard'
+import type { Goal } from '@/lib/types'
+import TodayView from '@/components/home/TodayView'
+import WhyView from '@/components/home/WhyView'
 
+// Home has two sides: what to do today, and why you do it
 export default function HomePage() {
   const { tr } = useTranslation()
-  const supabase = createClient()
-  const [userName, setUserName]       = useState<string | null>(null)
-  const [userId, setUserId]           = useState<string | null>(null)
-  const [goals, setGoals]             = useState<Goal[]>([])
-  const [currentBook, setCurrentBook] = useState<CurrentBook | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [view, setView] = useState<'today' | 'why'>('today')
+  const why = view === 'why'
 
-  const today = new Date()
+  useEffect(() => {
+    const supabase = createClient()
+    ;(async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      setUserId(user.id)
+      const { data } = await supabase.from('goals').select('*').or(`owner_id.eq.${user.id},partner_id.eq.${user.id}`)
+      setGoals(data ?? [])
+    })()
+  }, [])
 
-  useEffect(() => { loadHomeData() }, [])
-
-  async function loadHomeData() {
-    const { data: auth } = await supabase.auth.getUser()
-    if (!auth.user) return
-    const uid = auth.user.id
-    setUserId(uid)
-
-    const [profileRes, goalsRes, bookRes] = await Promise.all([
-      supabase.from('profiles').select('name, avatar_url').eq('id', uid).single(),
-      supabase.from('goals').select('*').or(`owner_id.eq.${uid},partner_id.eq.${uid}`),
-      supabase.from('readings').select('id, title, author, total_pages, pages_remaining').eq('user_id', uid).eq('status', 'reading').limit(1).maybeSingle(),
-    ])
-
-    setUserName(profileRes.data?.name ?? null)
-    setGoals(goalsRes.data ?? [])
-    setCurrentBook(bookRes.data ?? null)
+  function show(next: 'today' | 'why') {
+    setView(next)
+    window.scrollTo(0, 0)
   }
-
-  const greeting = () => {
-    const h = today.getHours()
-    if (h < 12) return 'Good morning'
-    if (h < 17) return 'Good afternoon'
-    return 'Good evening'
-  }
-
-  const firstName = userName?.split(' ')[0] ?? 'Friend'
 
   return (
-    <div className="pb-24 min-h-screen bg-background text-foreground">
-      <div className="max-w-2xl mx-auto">
-
-        {/* Greeting */}
-        <div className="px-4 pt-5 pb-1">
-          <p className="text-sm text-muted-foreground font-medium">{tr(greeting())}</p>
-          <h1 className="text-3xl font-black tracking-tight leading-none">
-            {tr('Hello,')}{' '}<span className="text-violet-500">{tr(firstName)}</span> 🕊️
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1">{tr('Stay intentional. Stay consistent.')}</p>
+    // The colour runs on under the bottom bar
+    <div className={`-mb-20 min-h-[calc(100dvh-4rem)] pb-28 ${why ? 'bg-[#1e1b5e] text-white' : 'bg-[#f8f9fc] text-slate-900 dark:bg-background dark:text-foreground'}`}>
+      <div className="mx-auto max-w-2xl px-5 pt-[18px]">
+        <h1 className="sr-only">{tr('Home')}</h1>
+        <div role="group" aria-label={tr('Home')} className={`flex gap-1 rounded-[17px] p-1 ${why ? 'bg-white/15' : 'bg-slate-200 dark:bg-white/10'}`}>
+          {([['today', 'Today'], ['why', 'My why']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => show(key)}
+              aria-pressed={view === key}
+              className={`h-11 flex-1 rounded-[13px] text-base font-semibold transition-colors ${
+                view === key
+                  ? why ? 'bg-white text-[#1e1b5e]' : 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
+                  : why ? 'text-white' : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {tr(label)}
+            </button>
+          ))}
         </div>
 
-        <TodayPanel userId={userId} goals={goals} />
-        <LifeStatementCard variant="home" />
-        <YearThemeCard />
-        <GratitudeCard />
-        <HomeQuickNav />
-        <CurrentBookCard book={currentBook} />
-
-        {/* Daily Verse */}
-        <div className="px-4 mt-5">
-          <DailyVerseCard />
-        </div>
-
-        {/* Upcoming Goals Countdown */}
-        <UpcomingGoalsCountdown />
-
+        {/* Both are kept, so switching is instant and nothing half-written is lost */}
+        <div hidden={why}><TodayView userId={userId} goals={goals} /></div>
+        <div hidden={!why} className="animate-in fade-in duration-300 motion-reduce:animate-none"><WhyView userId={userId} /></div>
       </div>
     </div>
   )

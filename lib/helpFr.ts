@@ -4,11 +4,7 @@ import type { HelpTopic } from '@/lib/help'
 // TypeScript reports a missing one. Same rules: short, plain, no dashes, ends with a full stop.
 export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   // ── Accueil ──
-  'home.today': { title: "Aujourd'hui", text: 'Ta journée en un coup d’œil. Touche une icône de rythme pour faire cette habitude ; chaque jour où tu la fais allonge sa série. « À venir » liste ce que tu as prévu plus tard.' },
-  'home.gratitude': { title: 'Gratitude du jour', text: 'Écris chaque jour trois choses pour lesquelles tu es reconnaissant. Tes entrées passées sont listées dessous pour que tu puisses les relire.' },
-  'home.checkin': { title: 'Bilan de la semaine', text: 'Un court mot hebdomadaire pour ton partenaire : victoires, difficultés et sujets de prière. Tu peux lire le sien une fois le tien partagé.' },
-  'home.countdown': { title: 'Objectifs à venir', text: 'Un compte à rebours vers tes prochains objectifs. Il passe à l’orange sous trois jours et au rouge en cas de retard. Touche un objectif pour l’ouvrir.' },
-  'home.dailyVerse': { title: 'Pain quotidien', text: 'Un verset pour commencer ta journée. Touche l’icône de copie pour le copier.' },
+  'home.today': { title: "Aujourd'hui", text: 'Ta journée en un coup d’œil. Touche un cercle pour faire cette habitude ; chaque jour où tu la fais allonge sa série. Touche le compte à droite pour voir tes 14 derniers jours. Coche un événement quand il est fait. Mon pourquoi garde tes thèmes, ta mission et ta vision de vie, et le verset du jour.' },
 
   // ── Boussole ──
   'goals.page': { title: 'Objectifs et rôles', text: 'Commence en gardant la fin à l’esprit. Liste les rôles que tu vis, donne à chacun une mission et une vision, et fixe des objectifs dessous. Puis donne la priorité à l’essentiel : planifie chaque semaine autour de tes gros cailloux.' },

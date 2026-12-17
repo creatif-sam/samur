@@ -5,23 +5,7 @@ export const HELP = {
   // ── Home ──
   'home.today': {
     title: 'Today',
-    text: 'Your day at a glance. Tap a rhythm icon to do that habit; each day you do it adds to its streak. “Next up” lists what you planned for later today.',
-  },
-  'home.gratitude': {
-    title: 'Daily Gratitude',
-    text: 'Write three things you are grateful for each day. Your past entries are listed underneath so you can look back.',
-  },
-  'home.checkin': {
-    title: 'Weekly check-in',
-    text: 'A short weekly note to your partner: wins, struggles and prayer needs. You can read theirs once you have shared yours.',
-  },
-  'home.countdown': {
-    title: 'Upcoming goals',
-    text: 'A live countdown to your next unfinished goals. It turns amber under three days and red when overdue. Tap a goal to open it.',
-  },
-  'home.dailyVerse': {
-    title: 'Daily Bread',
-    text: 'A verse to start your day with. Tap the copy icon to copy it.',
+    text: 'Your day at a glance. Tap a circle to do that habit; each day you do it adds to its streak. Tap the count on the right for your last 14 days. Tick an event when it is done. My why holds your themes, your life statement and the verse of the day.',
   },
 
   // ── Goals ──
