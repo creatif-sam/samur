@@ -58,12 +58,19 @@ export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`
 export const embedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`
 
 // This week and next, so a video planned for next Tuesday already shows under Coming up
-export async function loadWeekVideos(supabase: SupabaseClient, userId: string, partnerId: string | null, weekStartKey: string): Promise<WeekVideos> {
+export const loadWeekVideos = (supabase: SupabaseClient, userId: string, partnerId: string | null, weekStartKey: string) =>
+  loadVideos(supabase, userId, partnerId, weekStartKey, addDays(weekStartKey, 13))
+
+// Only one day's, for Home
+export const loadDayVideos = async (supabase: SupabaseClient, userId: string, partnerId: string | null, day: string) =>
+  (await loadVideos(supabase, userId, partnerId, day, day)).videos
+
+async function loadVideos(supabase: SupabaseClient, userId: string, partnerId: string | null, from: string, to: string): Promise<WeekVideos> {
   const { data, error } = await supabase
     .from('planned_videos')
     .select('id, owner_id, day, youtube_id, title, channel, note, shared, created_at')
-    .gte('day', weekStartKey)
-    .lte('day', addDays(weekStartKey, 13))
+    .gte('day', from)
+    .lte('day', to)
     .order('day', { ascending: true })
     .order('created_at', { ascending: true })
   if (error) {

@@ -126,6 +126,7 @@ export const SHARED: Record<string, string> = {
   'done today': "fait aujourd'hui",
   '{n}-day streak': 'série de {n} {n:jour|jours}',
   'Next up': 'À venir',
+  '{n:Video|Videos} of the day': '{n:Vidéo|Vidéos} du jour',
   'Nothing else planned today': "Plus rien de prévu aujourd'hui",
   'Mark {text} done': 'Marquer {text} comme fait',
   'Mark {text} not done': 'Marquer {text} comme non fait',

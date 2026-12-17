@@ -179,48 +179,15 @@ export default function WeeklyVideos({ userId, partner, seed }: Props) {
         </>
       )}
 
-      {/* Watching */}
-      <Dialog open={!!playing} onOpenChange={o => { if (!o) setPlaying(null) }}>
-        <DialogContent className="w-[95vw] max-w-3xl gap-0 overflow-hidden p-0">
-          {playing && (
-            <>
-              <div className="aspect-video w-full bg-black">
-                <iframe
-                  key={playing.id}
-                  src={embedUrl(playing.youtube_id)}
-                  title={playing.title || tr('YouTube video')}
-                  className="h-full w-full"
-                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                  allowFullScreen
-                  referrerPolicy="strict-origin-when-cross-origin"
-                />
-              </div>
-              <div className="space-y-3 p-4">
-                <DialogHeader className="space-y-1 text-left">
-                  <DialogTitle className="text-base font-extrabold leading-snug">{playing.title || tr('YouTube video')}</DialogTitle>
-                  <DialogDescription>
-                    {dayLabel(playing.day)} · {plannedBy(playing)}{playing.channel ? ` · ${playing.channel}` : ''}
-                  </DialogDescription>
-                </DialogHeader>
-                {playing.note && <p className="text-sm italic text-foreground/80">“{playing.note}”</p>}
-                <WatchedChips video={playing} partner={partner ? partnerName : null} />
-                <div className="flex flex-wrap gap-2">
-                  <WatchedButton video={playing} busy={busy === playing.id} onToggle={() => toggleWatched(playing)} />
-                  <a
-                    href={watchUrl(playing.youtube_id)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-11 items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-bold transition hover:bg-muted"
-                  >
-                    <ExternalLink className="h-4 w-4" />{tr('Open in YouTube')}
-                  </a>
-                  {playing.mine && <RemoveButton busy={busy === playing.id} onRemove={() => remove(playing)} />}
-                </div>
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <WatchDialog
+        video={playing}
+        onClose={() => setPlaying(null)}
+        subtitle={playing ? `${dayLabel(playing.day)} · ${plannedBy(playing)}${playing.channel ? ` · ${playing.channel}` : ''}` : ''}
+        partner={partner ? partnerName : null}
+        busy={!!playing && busy === playing.id}
+        onToggle={() => playing && toggleWatched(playing)}
+        onRemove={() => playing && remove(playing)}
+      />
 
       <PlanVideoDialog
         open={planning}
@@ -231,6 +198,60 @@ export default function WeeklyVideos({ userId, partner, seed }: Props) {
         partnerName={partner ? partnerName : null}
       />
     </section>
+  )
+}
+
+// The video plays here; also opened from Home, which gives no onRemove
+export function WatchDialog({ video, onClose, subtitle, partner, busy, onToggle, onRemove }: {
+  video: WeekVideo | null
+  onClose: () => void
+  subtitle: string
+  partner: string | null
+  busy: boolean
+  onToggle: () => void
+  onRemove?: () => void
+}) {
+  const { tr } = useTranslation()
+  return (
+    <Dialog open={!!video} onOpenChange={o => { if (!o) onClose() }}>
+      <DialogContent className="w-[95vw] max-w-3xl gap-0 overflow-hidden p-0">
+        {video && (
+          <>
+            <div className="aspect-video w-full bg-black">
+              <iframe
+                key={video.id}
+                src={embedUrl(video.youtube_id)}
+                title={video.title || tr('YouTube video')}
+                className="h-full w-full"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            </div>
+            <div className="space-y-3 p-4">
+              <DialogHeader className="space-y-1 text-left">
+                <DialogTitle className="text-base font-extrabold leading-snug">{video.title || tr('YouTube video')}</DialogTitle>
+                <DialogDescription>{subtitle}</DialogDescription>
+              </DialogHeader>
+              {video.note && <p className="text-sm italic text-foreground/80">“{video.note}”</p>}
+              <WatchedChips video={video} partner={partner} />
+              <div className="flex flex-wrap gap-2">
+                <WatchedButton video={video} busy={busy} onToggle={onToggle} />
+                <a
+                  href={watchUrl(video.youtube_id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-11 items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-bold transition hover:bg-muted"
+                >
+                  <ExternalLink className="h-4 w-4" />{tr('Open in YouTube')}
+                </a>
+                {video.mine && onRemove && <RemoveButton busy={busy} onRemove={onRemove} />}
+              </div>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
 

@@ -20,6 +20,7 @@ import type { Goal } from '@/lib/types'
 import GratitudeRow from './GratitudeRow'
 import HomeRow from './HomeRow'
 import PartnerCheckinRow from './PartnerCheckinRow'
+import VideoOfTheDay from './VideoOfTheDay'
 
 const HISTORY_DAYS = 60
 
@@ -221,6 +222,8 @@ export default function TodayView({ userId, goals }: { userId: string | null; go
           </Link>
         )}
       </section>
+
+      <VideoOfTheDay userId={userId} today={today} />
 
       {/* Easily forgotten. Each line goes once it is done, except the gratitude, which can be read again */}
       <section>
