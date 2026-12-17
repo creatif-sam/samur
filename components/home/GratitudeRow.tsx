@@ -20,7 +20,7 @@ interface Entry {
 }
 
 // Three things you're thankful for today: one line on Home, written in a sheet
-export default function GratitudeRow({ userId }: { userId: string }) {
+export default function GratitudeRow({ userId, onWaiting }: { userId: string; onWaiting: (waiting: boolean) => void }) {
   const { tr } = useTranslation()
   const supabase = createClient()
   const todayStr = toLocalDateKey(new Date())
@@ -42,6 +42,9 @@ export default function GratitudeRow({ userId }: { userId: string }) {
       setLoading(false)
     })()
   }, [userId, todayStr])
+
+  const waiting = !loading && !entry
+  useEffect(() => { onWaiting(waiting) }, [waiting, onWaiting])
 
   async function save() {
     const [e1, e2, e3] = draft.map(s => s.trim())

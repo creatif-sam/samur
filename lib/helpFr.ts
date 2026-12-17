@@ -4,7 +4,7 @@ import type { HelpTopic } from '@/lib/help'
 // TypeScript reports a missing one. Same rules: short, plain, no dashes, ends with a full stop.
 export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   // ── Accueil ──
-  'home.today': { title: "Aujourd'hui", text: 'Ta journée en un coup d’œil. Touche un cercle pour faire cette habitude ; chaque jour où tu la fais allonge sa série. Touche le compte à droite pour voir tes 14 derniers jours. Coche un événement quand il est fait. Une vidéo prévue pour aujourd’hui dans Bibliothèque › Fil apparaît aussi ici. Mon pourquoi garde tes thèmes, ta mission et ta vision de vie, et le verset du jour.' },
+  'home.today': { title: "Aujourd'hui", text: 'Ta journée en un coup d’œil. Chaque anneau est un jour de cette semaine ; il devient doré quand les cinq habitudes sont faites. La prochaine habitude est ouverte : touche sa flèche pour la faire, ou une autre carte pour l’ouvrir. Touche le pourcentage pour voir tes 14 derniers jours. Coche un événement quand il est fait. Cette semaine montre tes gros cailloux de la Boussole. Une vidéo prévue pour aujourd’hui dans Bibliothèque › Fil apparaît aussi ici. Mon pourquoi garde tes thèmes, ta mission et ta vision de vie, et le verset du jour.' },
 
   // ── Boussole ──
   'goals.page': { title: 'Objectifs et rôles', text: 'Commence en gardant la fin à l’esprit. Liste les rôles que tu vis, donne à chacun une mission et une vision, et fixe des objectifs dessous. Puis donne la priorité à l’essentiel : planifie chaque semaine autour de tes gros cailloux.' },

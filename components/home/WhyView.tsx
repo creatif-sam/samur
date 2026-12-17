@@ -14,7 +14,7 @@ import { LifeStatementEditor } from '@/components/goals/LifeStatementCard'
 const THEMES_AT = '/protected/profile'
 
 // The quiet side of Home: your themes, your life statement and the verse of the day
-export default function WhyView({ userId }: { userId: string | null }) {
+export default function WhyView({ userId, onTheme }: { userId: string | null; onTheme: (theme: string) => void }) {
   const { tr } = useTranslation()
   const [themes, setThemes] = useState<Themes>(EMPTY_THEMES)
   const [life, setLife] = useState<LifeStatement | null>(null)
@@ -29,10 +29,11 @@ export default function WhyView({ userId }: { userId: string | null }) {
     ;(async () => {
       const [t, l] = await Promise.all([loadThemes(supabase, userId), loadLifeStatement(supabase, userId)])
       setThemes(t.themes)
+      onTheme(t.themes.yearTheme)
       setLife(l.life)
       setLifeReady(l.ready)
     })()
-  }, [userId])
+  }, [userId, onTheme])
 
   useEffect(() => { loadDailyVerse().then(setVerse, () => setVerse(FALLBACK_VERSE)) }, [])
 

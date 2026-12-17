@@ -1,42 +1,27 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useTranslation } from '@/contexts/TranslationContext'
-import { RING, SKY, dayLine, helloTo, partOfDay } from '@/lib/home/greeting'
-import type { HabitKey } from '@/lib/habits'
+import { appLocale } from '@/lib/i18n'
+import { helloTo, partOfDay } from '@/lib/home/greeting'
 
-// Hello, what is next, and the sky of the hour with today's habits drawn around it
-export default function Greeting({ name, done }: { name: string | null | undefined; done: ReadonlySet<HabitKey> | null }) {
-  useTranslation() // redraw when the language changes
+// "Hello, Sam" and the date, beside the profile picture in the top bar of Home
+export default function Greeting({ name }: { name: string | null | undefined }) {
   // Read in the browser only: the server's clock is not the visitor's
-  const [hour, setHour] = useState<number | null>(null)
+  const [now, setNow] = useState<Date | null>(null)
   useEffect(() => {
-    const tick = () => setHour(new Date().getHours())
+    const tick = () => setNow(new Date())
     tick()
     const timer = setInterval(tick, 60_000)
     document.addEventListener('visibilitychange', tick)
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick) }
   }, [])
-  const part = hour === null ? null : partOfDay(hour)
   // Nothing until the name is known, so it doesn't jump
-  const hello = part && name !== undefined ? helloTo(name, part) : '\u00a0'
+  const hello = now && name !== undefined ? helloTo(name, partOfDay(now.getHours())) : ' '
 
   return (
-    <div className="flex items-center gap-[18px] px-1 pb-[22px] pt-4">
-      <svg aria-hidden="true" viewBox="0 0 100 100" className="h-[108px] w-[108px] shrink-0">
-        {RING.map(({ key, d }) => (
-          <path key={key} d={d} data-done={!!done?.has(key)} fill="none" strokeWidth="5" strokeLinecap="round" className={`transition-[stroke] duration-500 motion-reduce:transition-none ${done?.has(key) ? 'stroke-[#ffd166]' : 'stroke-white/30'}`} />
-        ))}
-        <clipPath id="home-sky"><circle cx="38" cy="38" r="38" /></clipPath>
-        <g transform="translate(12 12)" clipPath="url(#home-sky)">
-          <rect width="76" height="76" fill={part ? SKY[part].sky : '#5b3aa8'} />
-          {part && SKY[part].shapes.map((s, i) => s.circle ? <circle key={i} cx={s.circle[0]} cy={s.circle[1]} r={s.circle[2]} fill={s.fill} /> : <path key={i} d={s.d} fill={s.fill} />)}
-        </g>
-      </svg>
-      <div className="min-w-0 flex-1">
-        <h1 className={`break-words font-bold leading-[1.1] tracking-tight ${hello.length > 18 ? 'text-2xl' : 'text-[28px] min-[380px]:text-[32px]'}`}>{hello}</h1>
-        <p className="mt-2 min-h-[44px] text-base leading-snug text-violet-100">{done ? dayLine(done) : ''}</p>
-      </div>
+    <div className="min-w-0 flex-1 text-white">
+      <h1 className={`line-clamp-3 break-words font-bold leading-tight tracking-tight ${hello.length > 15 ? 'text-lg' : 'text-2xl max-[359px]:text-lg'}`}>{hello}</h1>
+      <p className="truncate text-[15px] text-violet-200">{now ? now.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) : ' '}</p>
     </div>
   )
 }

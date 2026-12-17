@@ -10,12 +10,12 @@ import { ThemeSwitcher } from '@/components/theme-switcher' // Adjust path as ne
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { appLocale } from '@/lib/i18n'
+import Greeting from '@/components/home/Greeting'
 import { Search, User } from 'lucide-react'
 
 export function Topbar() {
   const { tr } = useTranslation()
-  // On Home the bar is the top of the greeting: one colour, with the date
+  // On Home the bar is the top of the page: its colour, a larger picture and the greeting
   const home = usePathname() === '/protected'
   const [mounted, setMounted] = useState(false)
   const [notifications, setNotifications] = useState<any[]>([])
@@ -24,25 +24,27 @@ export function Topbar() {
   const [activePreview, setActivePreview] = useState<any | null>(null)
   const [tick, setTick] = useState(0)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [name, setName] = useState<string | null>() // undefined until it is read
   
   const supabase = createClient()
 
   useEffect(() => { setMounted(true) }, [])
 
-  // Load profile avatar
+  // Load profile avatar and name, again on coming Home as they may have been changed
   useEffect(() => {
     const loadAvatar = async () => {
       const { data: auth } = await supabase.auth.getUser()
       if (!auth.user) return
       const { data } = await supabase
         .from('profiles')
-        .select('avatar_url')
+        .select('avatar_url, name')
         .eq('id', auth.user.id)
         .single()
       setAvatarUrl(data?.avatar_url ?? null)
+      setName(was => data?.name ?? (data ? null : was ?? null))
     }
     loadAvatar()
-  }, [supabase])
+  }, [supabase, home])
 
   // Heartbeat to refresh time labels
   useEffect(() => {
@@ -144,25 +146,25 @@ export function Topbar() {
     <>
       <NotificationToast notification={activePreview} onClose={() => setActivePreview(null)} />
       
-      <header className={`sticky top-0 z-50 w-full px-4 py-3 flex items-center justify-between ${home ? '' : 'shadow-lg'}`} style={{ background: home ? '#4c1d95' : 'linear-gradient(90deg, #7c3aed 0%, #000 100%)' }}>
-        <div className="flex min-w-0 items-center gap-3">
+      <header className={`sticky top-0 z-50 w-full px-4 py-3 flex items-center justify-between ${home ? 'gap-2 bg-[#4c1d95] dark:bg-[#1b0f38]' : 'shadow-lg'}`} style={home ? undefined : { background: 'linear-gradient(90deg, #7c3aed 0%, #000 100%)' }}>
+        <div className={`flex min-w-0 items-center gap-3 ${home ? 'flex-1' : ''}`}>
           <Link href="/protected/profile" aria-label={tr('Profile')} className="-m-1.5 flex-shrink-0 p-1.5">
             {avatarUrl ? (
               <Image
                 src={avatarUrl}
                 alt={tr('Profile')}
-                width={32}
-                height={32}
-                className="rounded-full object-cover ring-2 ring-white/60 hover:ring-white transition-all"
+                width={home ? 48 : 32}
+                height={home ? 48 : 32}
+                className="aspect-square rounded-full object-cover ring-2 ring-white/60 hover:ring-white transition-all"
               />
             ) : (
-              <div className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 transition-colors flex items-center justify-center">
-                <User size={18} className="text-white" />
+              <div className={`${home ? 'h-12 w-12 bg-[#ffd166] text-[#4c1d95]' : 'h-8 w-8 bg-white/20 text-white hover:bg-white/30'} rounded-full transition-colors flex items-center justify-center`}>
+                {home && name ? <span className="text-xl font-bold uppercase">{name.trim()[0]}</span> : <User size={home ? 24 : 18} />}
               </div>
             )}
           </Link>
           {home ? (
-            <span className="truncate text-[15px] font-semibold text-white">{mounted ? new Date().toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) : ''}</span>
+            <Greeting name={name} />
           ) : (
             <Link href="/protected" aria-label={tr('Go to home')} className="rounded-lg active:opacity-70 transition-opacity">
               <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-1">Mastery</h1>
@@ -179,7 +181,8 @@ export function Topbar() {
           >
             <Search className="h-[18px] w-[18px]" />
           </Link>
-          <ThemeSwitcher />
+          {/* Home keeps its top calm: light or dark is changed from any other page */}
+          {!home && <ThemeSwitcher />}
           <NotificationCenter 
             notifications={notifications} 
             unreadCount={unreadCount} 

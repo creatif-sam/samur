@@ -60,14 +60,14 @@ export default function VideoOfTheDay({ userId, today }: { userId: string; today
   }
 
   return (
-    <section>
+    <section className="rounded-[28px] bg-white/10 px-5 pb-1.5 pt-4">
       <h2 className="mb-2 text-xl font-bold tracking-tight">{tr('{n:Video|Videos} of the day', { n: videos.length })}</h2>
       {videos.map(v => (
         <button
           key={v.id}
           onClick={() => setPlayingId(v.id)}
           aria-label={tr('Play {title}', { title: v.title || tr('YouTube video') }) + (v.watchedByMe ? `, ${tr('Watched')}` : '')}
-          className="flex w-full items-center gap-3.5 border-t border-slate-200 py-3 text-left dark:border-white/10"
+          className="flex w-full items-center gap-3.5 border-t border-white/15 py-3 text-left"
         >
           <span className="relative aspect-video w-[132px] shrink-0 overflow-hidden rounded-xl bg-zinc-900">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -79,8 +79,8 @@ export default function VideoOfTheDay({ userId, today }: { userId: string; today
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 text-base font-medium leading-snug">{v.title || tr('YouTube video')}</span>
             {v.watchedByMe
-              ? <span className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Check className="h-4 w-4" strokeWidth={2.5} />{tr('Watched')}</span>
-              : <span className="mt-0.5 block truncate text-sm text-slate-600 dark:text-slate-400">{about(v)}</span>}
+              ? <span className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-[#ffd166]"><Check className="h-4 w-4" strokeWidth={2.5} />{tr('Watched')}</span>
+              : <span className="mt-0.5 block truncate text-sm text-violet-200">{about(v)}</span>}
           </span>
         </button>
       ))}

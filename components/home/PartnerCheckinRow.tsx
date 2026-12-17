@@ -25,7 +25,7 @@ function weekStartKey(today: Date) {
 }
 
 // Weekly accountability: both partners answer three prompts, then see each other's
-export default function PartnerCheckinRow({ userId }: { userId: string | null }) {
+export default function PartnerCheckinRow({ userId, onWaiting }: { userId: string | null; onWaiting: (waiting: boolean) => void }) {
   const { tr } = useTranslation()
   const supabase = createClient()
   const now = new Date()
@@ -63,8 +63,10 @@ export default function PartnerCheckinRow({ userId }: { userId: string | null })
   // Only for partners. It opens on Friday, or any day once someone has shared
   const dayOfWeek = now.getDay()
   const isCheckinTime = dayOfWeek === 0 || dayOfWeek >= 5
-  if (!userId || !partnerId || unavailable) return null
   const isOpen = isCheckinTime || !!mine || !!theirs
+  const waiting = !!userId && !!partnerId && !unavailable && isOpen && !mine
+  useEffect(() => { onWaiting(waiting) }, [waiting, onWaiting])
+  if (!userId || !partnerId || unavailable) return null
   const note = !isOpen ? tr('Opens Friday')
     : !mine ? (theirs ? tr('{partnerName} has shared theirs. Share yours to see it.', { partnerName }) : tr('Wins, struggles and prayer needs'))
     : theirs ? tr("Read {partnerName}'s", { partnerName }) : tr('Waiting for {partnerName}', { partnerName })
@@ -114,7 +116,7 @@ export default function PartnerCheckinRow({ userId }: { userId: string | null })
 
       {open && (
         <Modal onClose={() => setOpen(false)}>
-          <div className="w-full max-w-md mx-auto bg-background rounded-[28px] p-5 space-y-4 shadow-2xl">
+          <div className="w-full max-w-md mx-auto bg-background text-foreground rounded-[28px] p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <p className="text-lg font-black">{tr('Weekly check-in')}</p>
               <button onClick={() => setOpen(false)} className="p-1.5 rounded-full hover:bg-muted"><X className="w-5 h-5 text-muted-foreground" /></button>
@@ -144,7 +146,7 @@ export default function PartnerCheckinRow({ userId }: { userId: string | null })
 
       {viewing && theirs && (
         <Modal onClose={() => setViewing(false)}>
-          <div className="w-full max-w-md mx-auto bg-background rounded-[28px] p-5 space-y-4 shadow-2xl">
+          <div className="w-full max-w-md mx-auto bg-background text-foreground rounded-[28px] p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <p className="text-lg font-black">{tr('{partnerName}\'s week', { partnerName: partnerName })}</p>
               <button onClick={() => setViewing(false)} className="p-1.5 rounded-full hover:bg-muted"><X className="w-5 h-5 text-muted-foreground" /></button>

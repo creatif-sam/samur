@@ -5,7 +5,7 @@ export const HELP = {
   // ── Home ──
   'home.today': {
     title: 'Today',
-    text: 'Your day at a glance. Tap a circle to do that habit; each day you do it adds to its streak. Tap the count on the right for your last 14 days. Tick an event when it is done. A video planned for today in Library › Feed shows here too. My why holds your themes, your life statement and the verse of the day.',
+    text: 'Your day at a glance. Each ring is a day of this week; it turns gold when all five habits are done. The next habit is open: tap its arrow to do it, or tap another card to open that one. Tap the percentage for your last 14 days. Tick an event when it is done. This week shows your big rocks from Compass. A video planned for today in Library › Feed shows here too. My why holds your themes, your life statement and the verse of the day.',
   },
 
   // ── Goals ──
