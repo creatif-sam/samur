@@ -3,11 +3,14 @@
 import { appLocale } from '@/lib/i18n'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { HelpTip } from '@/components/ui/help-tip'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import MeditationComposer from '@/components/meditations/MeditationComposer'
+import PrayFirst from '@/components/meditations/PrayFirst'
+import { prayedToday, runningFirstPrayer } from '@/lib/prayer/first'
+import { classicTimerRunning, guidedRunning } from '@/lib/prayer/session'
 import MeditationStreakBoard, { computeStreaks, groupByDay } from '@/components/meditations/MeditationStreakBoard'
 import PartnerMeditationBoard from '@/components/meditations/PartnerMeditationBoard'
 import MemoryVerseCard from '@/components/meditations/MemoryVerseCard'
@@ -29,6 +32,8 @@ export default function MeditationsTab() {
   const [partnerName, setPartnerName] = useState<string | null>(null)
   const [accountCreatedAt, setAccountCreatedAt] = useState<string | null>(null)
   const [editing, setEditing] = useState<MeditationDB | null>(null)
+  const [prayFirst, setPrayFirst] = useState(false)
+  const checking = useRef(false)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [verseVersion, setVerseVersion] = useState(0)
@@ -48,6 +53,7 @@ export default function MeditationsTab() {
     const { data: auth } = await supabase.auth.getUser()
     if (!auth.user) { setLoaded(true); return }
     setUserId(auth.user.id)
+    if (runningFirstPrayer()) setPrayFirst(true) // back in the prayer you were in
 
     const { data: profile } = await supabase
       .from('profiles')
@@ -152,6 +158,18 @@ export default function MeditationsTab() {
     { value: 'private', label: 'Private' },
   ]
 
+  // Prayer comes before a new meditation. A prayer already running counts, and when it
+  // can't be known whether they prayed, they go straight to writing.
+  async function writeNew() {
+    if (checking.current) return
+    checking.current = true
+    const praying = classicTimerRunning() || guidedRunning()
+    const prayed = !userId || praying || await prayedToday(createClient(), userId)
+    checking.current = false
+    if (prayed === false) setPrayFirst(true)
+    else setEditing({} as MeditationDB)
+  }
+
   async function copyMeditation(m: MeditationDB) {
     const text = [m.title, m.scripture, plain(m.lesson), plain(m.application), plain(m.prayer)].filter(Boolean).join('\n\n')
     try {
@@ -204,7 +222,7 @@ export default function MeditationsTab() {
 
           <div className="flex gap-2">
             <button
-              onClick={() => setEditing({} as MeditationDB)}
+              onClick={() => void writeNew()}
               className="flex-1 flex items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-black text-violet-700 shadow-sm active:scale-[0.98] transition"
             >
               <PenLine className="h-4 w-4" /> {tr(heroAction)}
@@ -368,6 +386,14 @@ export default function MeditationsTab() {
           ))
         )}
       </section>
+
+      {prayFirst && userId && (
+        <PrayFirst
+          userId={userId}
+          onWrite={() => { setPrayFirst(false); setEditing({} as MeditationDB) }}
+          onClose={() => setPrayFirst(false)}
+        />
+      )}
 
       {editing && (
         <MeditationComposer

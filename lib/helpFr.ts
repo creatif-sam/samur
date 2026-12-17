@@ -55,7 +55,7 @@ export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
   'bible.plans': { title: 'Plans de lecture', text: 'Suis un plan jour après jour et marque chaque jour comme fait. Si tu prends du retard, tu vois de combien, et tu vois la progression de ton partenaire sur le même plan.' },
 
   // ── Esprit ──
-  'spirit.meditations': { title: 'Méditations', text: 'Écris ce que Dieu te montre. Fais-le chaque jour pour allonger ta série. Ton verset à mémoriser et les méditations de ton partenaire apparaissent aussi ici.' },
+  'spirit.meditations': { title: 'Méditations', text: 'Écris ce que Dieu te montre. Si tu n’as pas prié ce jour-là, l’app t’invite d’abord à prier. Fais-le chaque jour pour allonger ta série. Ton verset à mémoriser et les méditations de ton partenaire apparaissent aussi ici.' },
   'spirit.prayer': { title: 'Prière', text: 'Lance le minuteur et prie. Chaque session terminée est enregistrée dans le calendrier. Passe à Graphique pour voir tes minutes grimper, et fixe un objectif quotidien pour le mois.' },
   'spirit.posts': { title: 'Publications', text: 'Partage un sujet de prière, un merci ou ce que Dieu t’a montré, avec ton partenaire ou juste pour toi. Ajoute jusqu’à quatre photos avec le bouton image. Touche « J’ai prié » sur un sujet pour te tenir à ses côtés.' },
   'spirit.streak': { title: 'Série de méditations', text: 'Écris une méditation chaque jour pour allonger ta série. Un jour manqué la fait recommencer. Ouvre le calendrier pour voir chaque jour ; 😈 marque les jours manqués.' },

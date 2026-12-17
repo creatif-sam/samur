@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { trNow } from '@/lib/i18n'
-import { loadLastPrayed, markPrayed } from '@/lib/prayer/session'
+import { loadLastPrayed, markPrayed, PRAY_FIRST_ID } from '@/lib/prayer/session'
 
 // Prayer requests: yours, your partner's shared ones, who prayed for them and when,
 // and the daily prayer reminder times. Works before the prayer update is run
@@ -141,7 +141,8 @@ export const mergeHistory = (logs: PrayerLog[], userId: string, ownIds: string[]
 
 // Record that these requests were prayed for (on this device too, so it works offline)
 // One insert per request, so one refused row (e.g. a request un-shared meanwhile) loses nothing else
-export async function logPrayers(supabase: SupabaseClient, requestIds: string[], at = new Date().toISOString()) {
+export async function logPrayers(supabase: SupabaseClient, prayedIds: string[], at = new Date().toISOString()) {
+  const requestIds = prayedIds.filter(id => id !== PRAY_FIRST_ID)
   if (!requestIds.length) return
   markPrayed(requestIds, at)
   const results = await Promise.all(requestIds.map(request_id =>

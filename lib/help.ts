@@ -173,7 +173,7 @@ export const HELP = {
   // ── Spirit ──
   'spirit.meditations': {
     title: 'Meditations',
-    text: 'Write down what God is showing you. Do it daily to grow your streak. Your memory verse and your partner’s meditations show up here too.',
+    text: 'Write down what God is showing you. If you haven’t prayed that day, you are invited to pray first. Do it daily to grow your streak. Your memory verse and your partner’s meditations show up here too.',
   },
   'spirit.prayer': {
     title: 'Prayer',

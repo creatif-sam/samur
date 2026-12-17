@@ -13,6 +13,9 @@ export interface GuidedItem {
   verse_text?: string | null
 }
 
+// The card of the prayer before a meditation (lib/prayer/first.ts); not a real request
+export const PRAY_FIRST_ID = 'pray-first'
+
 export interface GuidedState {
   items: GuidedItem[]
   segments: number[]      // seconds for each item, adding up exactly to the chosen total
