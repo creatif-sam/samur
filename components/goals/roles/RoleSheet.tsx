@@ -8,6 +8,7 @@ import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { sortGoals } from '@/lib/goals'
 import { roleProgress, type Role } from '@/lib/roles'
+import { LinkedNotes } from '@/components/note/LinkedNotes'
 import { GoalRow, Statement, type RoleGoal } from './RoleParts'
 
 const SHORT_LIST = 5
@@ -82,6 +83,8 @@ export default function RoleSheet({ role, goals, first, last, onClose, onEdit, o
           )}
         </div>
       )}
+
+      <LinkedNotes kind="role" id={role.id} />
 
       <div className="grid grid-cols-2 gap-2.5">
         <button onClick={leave(onAddGoal)} className="flex h-12 items-center justify-center gap-1.5 rounded-full bg-violet-100 px-2 text-sm font-semibold text-violet-700 hover:bg-violet-200/70 dark:bg-violet-950 dark:text-violet-300">

@@ -41,7 +41,7 @@ export const translations = {
       posts: 'Spirit',
       readApp: 'Library',
       profile: 'Profile',
-      note: 'Journal',
+      note: 'Notes',
       appTitle: 'Mastery',
     },
     
@@ -297,7 +297,7 @@ export const translations = {
       posts: 'Esprit',
       readApp: 'Lecture',
       profile: 'Profil',
-      note: 'Journal',
+      note: 'Notes',
       appTitle: 'Mastery',
     },
     

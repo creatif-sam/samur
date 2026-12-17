@@ -1,145 +1,79 @@
 'use client'
 
-import { appLocale, trNow } from '@/lib/i18n'
 import { useTranslation } from '@/contexts/TranslationContext'
-import { useRef } from 'react'
-import { FileText, Calendar, Book, Pin } from 'lucide-react'
+import { FileText, MoreVertical, Pin } from 'lucide-react'
+import { plainPreview } from '@/lib/notes/data'
+import { timeAgo } from '@/lib/notes/recent'
 import { pageSortTime, type Notebook, type Page, type Section } from './types'
 
-const LONG_PRESS_MS = 500
+type Open = (page: Page, section: Section, notebook: Notebook) => void
 
 interface RecentPagesGridProps {
   notebooks: Notebook[]
-  onSelectPage: (page: Page, section: Section, notebook: Notebook) => void
-  onLongPress?: (page: Page, section: Section, notebook: Notebook) => void
+  onSelectPage: Open
+  // Pinned notes are already shown above
+  hidePinned?: boolean
+  // Pin, move or delete
+  onActions?: Open
 }
 
-export function RecentPagesGrid({ notebooks, onSelectPage, onLongPress }: RecentPagesGridProps) {
+export function RecentPagesGrid({ notebooks, hidePinned = false, onSelectPage, onActions }: RecentPagesGridProps) {
   const { tr } = useTranslation()
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const didLongPress = useRef(false)
+  // Most recently edited first
+  const all = notebooks
+    .flatMap(notebook => (notebook.sections ?? []).flatMap(section => (section.pages ?? []).map(page => ({ page, section, notebook }))))
 
-  function startLongPress(page: Page, section: Section, notebook: Notebook) {
-    didLongPress.current = false
-    longPressTimer.current = setTimeout(() => {
-      didLongPress.current = true
-      onLongPress?.(page, section, notebook)
-    }, LONG_PRESS_MS)
-  }
-
-  function cancelLongPress() {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current)
-      longPressTimer.current = null
-    }
-  }
-  // Collect all pages from all notebooks with their metadata
-  const allPages: Array<{
-    page: Page
-    section: Section
-    notebook: Notebook
-  }> = []
-
-  notebooks.forEach(notebook => {
-    notebook.sections?.forEach(section => {
-      section.pages?.forEach(page => {
-        allPages.push({ page, section, notebook })
-      })
-    })
-  })
-
-  // Sort by updated_at (falls back to created_at) — most recently edited first
-  const recentPages = allPages
+  const recentPages = all
+    .filter(({ page }) => !hidePinned || !page.pinned)
     .sort((a, b) => pageSortTime(b.page) - pageSortTime(a.page))
-    .slice(0, 60) // Show most recent 60 pages
+    .slice(0, 60)
 
-  const getPreviewText = (content: string | null) => {
-    if (!content) return trNow('Empty page...')
-    const plainText = content.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ')
-    return plainText.substring(0, 100) + (plainText.length > 100 ? '...' : '')
-  }
-
-  const formatDate = (date: string) => {
-    const d = new Date(date)
-    const now = new Date()
-    const diffMs = now.getTime() - d.getTime()
-    const diffMins = Math.floor(diffMs / 60000)
-    const diffHours = Math.floor(diffMs / 3600000)
-    const diffDays = Math.floor(diffMs / 86400000)
-
-    if (diffMins < 60) return `${diffMins}m ago`
-    if (diffHours < 24) return `${diffHours}h ago`
-    if (diffDays < 7) return `${diffDays}d ago`
-    return d.toLocaleDateString(appLocale() ?? 'en-US', { month: 'short', day: 'numeric' })
-  }
-
-  if (recentPages.length === 0) {
+  if (all.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-slate-400 dark:text-slate-600">
-        <FileText className="w-16 h-16 mb-4 opacity-30" />
-        <p className="text-sm font-semibold uppercase tracking-wider">{tr('No pages yet')}</p>
-        <p className="text-xs mt-2">{tr('Create a notebook to get started')}</p>
+      <div className="flex flex-col items-center justify-center px-8 py-16 text-center text-slate-500 dark:text-slate-400">
+        <FileText className="mb-3 h-11 w-11 opacity-40" aria-hidden />
+        <p className="text-[17px] font-semibold text-slate-700 dark:text-slate-200">{tr('No notes yet')}</p>
+        <p className="mt-1 text-[15px]">{tr('Tap “New note” to write your first one.')}</p>
       </div>
     )
   }
 
   return (
-    <div className="px-4 py-6">
-      <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4 px-2">
-        {tr('Recent Pages')}
-      </h3>
-      <div className="grid grid-cols-2 gap-3">
-        {recentPages.map(({ page, section, notebook }) => (
+    <div className="grid grid-cols-2 gap-3 px-4 pt-4">
+      {recentPages.map(({ page, section, notebook }) => {
+        const title = page.title || tr('Untitled')
+        return (
           <div
             key={page.id}
-            onPointerDown={() => startLongPress(page, section, notebook)}
-            onPointerUp={() => {
-              cancelLongPress()
-              if (!didLongPress.current) onSelectPage(page, section, notebook)
-            }}
-            onPointerLeave={cancelLongPress}
-            onPointerCancel={cancelLongPress}
-            onContextMenu={(e) => { e.preventDefault(); onLongPress?.(page, section, notebook) }}
-            className="group relative bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-100 dark:border-slate-800 hover:border-violet-200 dark:hover:border-violet-900 hover:shadow-lg active:scale-[0.97] transition-all text-left overflow-hidden cursor-pointer select-none"
+            onContextMenu={e => { if (onActions) { e.preventDefault(); onActions(page, section, notebook) } }}
+            className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
           >
-            {/* Notebook color accent */}
-            <div 
-              className="absolute top-0 left-0 right-0 h-1 rounded-t-2xl"
-              style={{ backgroundColor: notebook.color || '#7719aa' }}
-            />
-            
-            {/* Page icon */}
-            <div className="flex items-center gap-2 mb-2 mt-1">
-              <div className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                <FileText className="w-4 h-4 text-slate-400" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate flex items-center gap-1">
-                  {page.pinned && <Pin className="w-3 h-3 text-[#7719aa] shrink-0" />}
-                  <span className="truncate">{page.title || tr('Untitled')}</span>
-                </h4>
-              </div>
-            </div>
-
-            {/* Preview text */}
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-3 leading-relaxed mb-3">
-              {page.preview?.trim() || getPreviewText(page.content ?? null)}
-            </p>
-
-            {/* Metadata */}
-            <div className="flex items-center justify-between text-[9px] text-slate-400 dark:text-slate-500">
-              <div className="flex items-center gap-1">
-                <Book className="w-3 h-3" />
-                <span className="truncate max-w-[80px]">{tr(notebook.title)}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
-                <span>{formatDate(page.created_at)}</span>
-              </div>
-            </div>
+            <div className="h-1" style={{ backgroundColor: notebook.color || '#7719aa' }} />
+            <button onClick={() => onSelectPage(page, section, notebook)} className="flex h-full w-full flex-col p-3.5 pb-4 text-left active:bg-slate-50 dark:active:bg-slate-800">
+              <span className="line-clamp-2 pr-6 text-[15px] font-semibold leading-snug text-slate-900 dark:text-slate-100">
+                {page.pinned && <Pin className="mr-1 inline h-3.5 w-3.5 text-[#7719aa] dark:text-[#a78bfa]" aria-label={tr('Pinned')} />}
+                {title}
+              </span>
+              <span className="mt-1 line-clamp-3 text-sm leading-snug text-slate-600 dark:text-slate-400">
+                {page.preview?.trim() || plainPreview(page.content) || tr('Empty note')}
+              </span>
+              <span className="mt-2.5 flex gap-1 text-[13px] text-slate-500 dark:text-slate-400">
+                <span className="truncate">{tr(notebook.title)}</span>
+                <span className="shrink-0">· {timeAgo(page.updated_at ?? page.created_at)}</span>
+              </span>
+            </button>
+            {onActions && (
+              <button
+                onClick={() => onActions(page, section, notebook)}
+                aria-label={tr('Options for {title}', { title })}
+                className="absolute right-0 top-1 grid h-11 w-10 place-items-center text-slate-500 dark:text-slate-400"
+              >
+                <MoreVertical className="h-[18px] w-[18px]" />
+              </button>
+            )}
           </div>
-        ))}
-      </div>
+        )
+      })}
     </div>
   )
 }

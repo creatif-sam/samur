@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { ThoughtBookHeader } from './ThoughtBookHeader'
-import { NotebookLibrary } from './NotebookLibrary'
+import { NotebookLibrary, type LibraryView } from './NotebookLibrary'
 import { SectionList } from './SectionList'
 import { PageList } from './PageList'
 import { ThoughtEditor } from './ThoughtEditor'
@@ -16,7 +16,10 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { AlertTriangle, Trash2, FolderInput, ChevronRight, X, Pin, PinOff } from 'lucide-react'
 import { SharedNoteViewer } from './SharedNoteViewer'
-import { PAGE_LIST_COLUMNS, fetchPage } from '@/lib/notes/data'
+import { PAGE_LIST_COLUMNS, createQuickNote, fetchPage } from '@/lib/notes/data'
+import { restoreNote, trashReady } from '@/lib/notes/trash'
+import { isBlankNote } from '@/lib/notes/recent'
+import { TrashView } from './TrashView'
 import { MAX_PINNED_NOTEBOOKS, type Notebook, type Page, type PagePatch, type Section } from './types'
 
 const ACTIVE_NOTEBOOK_KEY = 'active_notebook_id'
@@ -61,12 +64,18 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
   const [newTitle, setNewTitle] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
 
-  // --- Recent page long-press action state ---
+  const [libraryView, setLibraryView] = useState<LibraryView>({ mode: 'recent', kind: 'all' })
+
+  // --- The ⋯ menu of a recent note ---
   const [recentPageAction, setRecentPageAction] = useState<{ page: Page; section: Section; notebook: Notebook } | null>(null)
   const [moveStep, setMoveStep] = useState<'pick-notebook' | 'pick-section' | null>(null)
   const [moveTargetNotebook, setMoveTargetNotebook] = useState<Notebook | null>(null)
 
   const [supabase] = useState(createClient)
+  // Deleted things are kept 30 days (once the trash migration is run)
+  const [hasTrash, setHasTrash] = useState(false)
+  const [showTrash, setShowTrash] = useState(false)
+  useEffect(() => { if (userId) trashReady(supabase).then(setHasTrash).catch(() => {}) }, [userId, supabase])
   const legacyPinsMigrated = useRef(false)
 
   // Partner and the notes they've shared with you (read-only)
@@ -108,7 +117,13 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
     const notebook = notebooks.find(nb => (nb.sections ?? []).some(sec => (sec.pages ?? []).some(pg => pg.id === pageId)))
     const section = notebook?.sections?.find(sec => (sec.pages ?? []).some(pg => pg.id === pageId))
     const page = section?.pages?.find(pg => pg.id === pageId)
-    if (!notebook || !section || !page) { toast.error(trNow('That note no longer exists')); return }
+    if (!notebook || !section || !page) {
+      // Maybe your partner's, shared with you
+      fetchPage(supabase, pageId)
+        .then(theirs => (theirs ? setViewingShared(theirs) : toast.error(trNow('That note no longer exists'))))
+        .catch(() => toast.error(trNow('Couldn\'t open the note. Check your connection.')))
+      return
+    }
     setActiveNotebookId(notebook.id)
     setActiveSectionId(section.id)
     openPage(page, 'normal')
@@ -117,14 +132,15 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
   // Lists only carry previews; load the full note before editing
   const openPage = async (page: Page, source: 'recent' | 'normal') => {
     setNavigationSource(source)
-    if (page.content !== undefined) { setEditingPage(page); return }
     setOpening(true)
     try {
       const full = await fetchPage(supabase, page.id)
       if (!full) { toast.error(tr('That note no longer exists')); await onRefresh(); return }
       setEditingPage({ ...page, ...full })
     } catch {
-      toast.error(tr('Couldn\'t open the note. Check your connection.'))
+      // Offline, a note already opened here can still be read and edited
+      if (page.content !== undefined) setEditingPage(page)
+      else toast.error(tr('Couldn\'t open the note. Check your connection.'))
     } finally {
       setOpening(false)
     }
@@ -226,8 +242,36 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
     return next
   })
 
-  // Hide the item now and only delete it once the undo window has passed
+  // Deleted straight away: the database keeps a copy in the Trash, which Undo takes back out
+  const moveToTrash = async (table: DeletableTable, id: string, label: string) => {
+    hide(id)
+    const { error } = await supabase.from(table).delete().eq('id', id)
+    if (error) {
+      unhide(id)
+      toast.error(tr('Failed to delete {toLowerCase}', { toLowerCase: label.toLowerCase() }))
+      return
+    }
+    toast(tr('{label} moved to the Trash', { label }), {
+      duration: UNDO_WINDOW_MS,
+      action: {
+        label: tr('Undo'),
+        onClick: async () => {
+          try {
+            if (!(await restoreNote(supabase, id))) toast(tr('It was blank, so there was nothing to bring back'))
+            await onRefresh()
+          } catch {
+            toast.error(tr('Couldn\'t bring it back. It is still in the Trash.'))
+          }
+        },
+      },
+    })
+    await onRefresh()
+    unhide(id)
+  }
+
+  // Before the trash migration: hide it now, and only delete it once the undo window has passed
   const deleteWithUndo = (table: DeletableTable, id: string, label: string) => {
+    if (hasTrash) { void moveToTrash(table, id, label); return }
     hide(id)
     const timer = window.setTimeout(async () => {
       const { error } = await supabase.from(table).delete().eq('id', id)
@@ -315,7 +359,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
         .update({ section_id: targetSection.id })
         .eq('id', recentPageAction.page.id)
       if (error) throw error
-      toast.success(tr('Moved to "{title} › {title2}"', { title: moveTargetNotebook?.title, title2: targetSection.title }))
+      toast.success(tr('Moved to "{title} › {title2}"', { title: tr(moveTargetNotebook?.title ?? ''), title2: tr(targetSection.title) }))
       setRecentPageAction(null)
       setMoveStep(null)
       setMoveTargetNotebook(null)
@@ -331,41 +375,9 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
     if (isProcessing || !userId) return
     setIsProcessing(true)
     try {
-      // Find or create "General" notebook
-      let generalNotebook = notebooks.find(nb => nb.title.toLowerCase() === 'general')
-
-      if (!generalNotebook) {
-        const { data: newNb, error: nbError } = await supabase
-          .from('notebooks')
-          .insert({ user_id: userId, title: 'General', emoji: '📝', color: '#7719aa' })
-          .select().single()
-        if (nbError) throw nbError
-        generalNotebook = { ...newNb, sections: [] } as Notebook
-      }
-
-      // Find or create "Notes" section
-      let notesSection = generalNotebook.sections?.find(s => s.title.toLowerCase() === 'notes')
-
-      if (!notesSection) {
-        const { data: newSect, error: sectError } = await supabase
-          .from('sections')
-          .insert({ notebook_id: generalNotebook.id, title: 'Notes' })
-          .select().single()
-        if (sectError) throw sectError
-        notesSection = { ...newSect, pages: [] } as Section
-      }
-
-      // Create blank page
-      const { data: newPage, error: pageError } = await supabase
-        .from('pages')
-        .insert({ section_id: notesSection.id, title: '', content: '' })
-        .select().single()
-      if (pageError) throw pageError
-
-      handleSelectNotebook(generalNotebook)
-      handleSelectSection(notesSection)
+      const newPage = await createQuickNote(supabase, userId)
       setNavigationSource('recent')
-      setEditingPage(newPage as Page)
+      setEditingPage(newPage)
       await onRefresh()
     } catch {
       toast.error(tr('Failed to create note'))
@@ -405,6 +417,9 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
       closeEditor()
       // Don't leave blank "Untitled" pages behind
       if (isEmpty) {
+        // Unless something was written in it on another device
+        const now = await fetchPage(supabase, pageId).catch(() => undefined)
+        if (now === undefined || (now && (!isBlankNote(now) || /<img/i.test(now.content ?? '')))) { await onRefresh(); return }
         hide(pageId)
         const { error } = await supabase.from('pages').delete().eq('id', pageId)
         if (!error) await onRefresh()
@@ -413,7 +428,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
     }
 
     const handleEditorDeletePage = () => {
-      deleteWithUndo('pages', editingPage.id, 'Page')
+      deleteWithUndo('pages', editingPage.id, trNow('Note'))
       closeEditor()
     }
 
@@ -424,6 +439,8 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
       onSaved={patch => { onPagePatched(patch); setEditingPage(prev => (prev && prev.id === patch.id ? { ...prev, ...patch } : prev)) }}
       onDeletePage={handleEditorDeletePage}
       canShare={!!partnerName}
+      hasTrash={hasTrash}
+      onListChanged={() => void onRefresh()}
       onMove={() => { const pageToMove = editingPage; setEditingPage(null); startMove(pageToMove) }}
     />
   }
@@ -441,9 +458,12 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
       {!activeNotebook ? (
         <NotebookLibrary
           notebooks={visibleNotebooks}
+          view={libraryView}
+          onView={setLibraryView}
           onSelect={handleSelectNotebook}
           onAdd={() => setShowAddNotebook(true)}
           onQuickAdd={handleQuickAddNote}
+          onOpenTrash={hasTrash ? () => setShowTrash(true) : undefined}
           onDelete={setNotebookToDelete}
           onRename={(nb) => { setItemToRename(nb); setNewTitle(nb.title); }}
           onTogglePin={handleTogglePin}
@@ -456,7 +476,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
           sharedWithMe={sharedWithMe}
           partnerName={partnerName}
           onOpenShared={setViewingShared}
-          onLongPressPage={(page, section, notebook) => {
+          onPageActions={(page, section, notebook) => {
             setRecentPageAction({ page, section, notebook })
             setMoveStep(null)
             setMoveTargetNotebook(null)
@@ -485,16 +505,18 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
         </div>
       )}
 
+      {showTrash && <TrashView onClose={() => setShowTrash(false)} onRestored={onRefresh} />}
+
       {viewingShared && (
         <SharedNoteViewer page={viewingShared} partnerName={partnerName ?? 'Your partner'} onClose={() => setViewingShared(null)} />
       )}
 
-      {/* ── Recent page long-press action sheet ── */}
+      {/* ── Menu of a recent note ── */}
       {recentPageAction && !moveStep && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 backdrop-blur-sm" onClick={() => setRecentPageAction(null)}>
           <div className="w-full max-w-lg bg-white dark:bg-zinc-950 rounded-t-[32px] border-t border-border p-5 pb-10 space-y-3 animate-in slide-in-from-bottom duration-300" onClick={e => e.stopPropagation()}>
             <div className="w-10 h-1 bg-muted rounded-full mx-auto mb-1" />
-            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest text-center truncate px-4">
+            <p className="text-base font-semibold text-slate-800 dark:text-slate-100 text-center truncate px-4">
               {recentPageAction.page.title || tr('Untitled')}
             </p>
             <button
@@ -504,7 +526,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
               <div className="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center shrink-0">
                 {recentPageAction.page.pinned ? <PinOff className="w-4 h-4 text-violet-600 dark:text-violet-400" /> : <Pin className="w-4 h-4 text-violet-600 dark:text-violet-400" />}
               </div>
-              <span className="font-semibold text-sm text-slate-800 dark:text-white flex-1">{recentPageAction.page.pinned ? tr('Unpin') : tr('Pin to top')}</span>
+              <span className="font-semibold text-[15px] text-slate-800 dark:text-white flex-1">{recentPageAction.page.pinned ? tr('Unpin') : tr('Pin to top')}</span>
             </button>
             <button
               onClick={() => setMoveStep('pick-notebook')}
@@ -513,7 +535,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
               <div className="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center shrink-0">
                 <FolderInput className="w-4 h-4 text-violet-600 dark:text-violet-400" />
               </div>
-              <span className="font-semibold text-sm text-slate-800 dark:text-white flex-1">{tr('Move to notebook…')}</span>
+              <span className="font-semibold text-[15px] text-slate-800 dark:text-white flex-1">{tr('Move to notebook…')}</span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </button>
             <button
@@ -523,7 +545,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
               <div className="w-9 h-9 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
                 <Trash2 className="w-4 h-4 text-red-500" />
               </div>
-              <span className="font-semibold text-sm text-red-500 flex-1">{tr('Delete note')}</span>
+              <span className="font-semibold text-[15px] text-red-600 dark:text-red-400 flex-1">{tr('Delete note')}</span>
             </button>
             <button onClick={() => setRecentPageAction(null)} className="w-full py-3 rounded-2xl text-sm font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-zinc-900 transition-colors">
               {tr('Cancel')}
@@ -541,7 +563,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
               <button onClick={() => setMoveStep(null)} className="p-1 rounded-full hover:bg-muted transition">
                 <X className="w-4 h-4 text-muted-foreground" />
               </button>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">{tr('Choose notebook')}</p>
+              <p className="text-base font-semibold text-slate-800 dark:text-slate-100">{tr('Choose notebook')}</p>
             </div>
             <div className="overflow-y-auto flex-1 space-y-1 pt-1">
               {visibleNotebooks.map(nb => (
@@ -551,7 +573,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
                   className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl hover:bg-slate-50 dark:hover:bg-zinc-900 transition-colors text-left"
                 >
                   <span className="text-xl">{nb.emoji || '📓'}</span>
-                  <span className="flex-1 font-semibold text-sm text-slate-800 dark:text-white truncate">{tr(nb.title)}</span>
+                  <span className="flex-1 font-semibold text-[15px] text-slate-800 dark:text-white truncate">{tr(nb.title)}</span>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                 </button>
               ))}
@@ -569,8 +591,8 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
               <button onClick={() => setMoveStep('pick-notebook')} className="p-1 rounded-full hover:bg-muted transition">
                 <X className="w-4 h-4 text-muted-foreground" />
               </button>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest truncate">
-                {tr('{emoji} {title} — pick section', { emoji: moveTargetNotebook.emoji, title: moveTargetNotebook.title })}
+              <p className="text-base font-semibold text-slate-800 dark:text-slate-100 truncate">
+                {tr('{emoji} {title} — pick section', { emoji: moveTargetNotebook.emoji, title: tr(moveTargetNotebook.title) })}
               </p>
             </div>
             <div className="overflow-y-auto flex-1 space-y-1 pt-1">
@@ -585,7 +607,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
                   className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors text-left disabled:opacity-50"
                 >
                   <div className="w-2 h-2 rounded-full bg-violet-500 shrink-0" />
-                  <span className="flex-1 font-semibold text-sm text-slate-800 dark:text-white truncate">{tr(sec.title)}</span>
+                  <span className="flex-1 font-semibold text-[15px] text-slate-800 dark:text-white truncate">{tr(sec.title)}</span>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                 </button>
               ))}
@@ -600,7 +622,9 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
             <AlertTriangle className="text-red-500 w-8 h-8" />
           </div>
           <DialogTitle className="text-xl font-semibold dark:text-white">{tr('Delete Notebook?')}</DialogTitle>
-          <DialogDescription className="text-slate-500 mt-2">{tr('"{title}" and everything in it will be deleted. You can undo for a few seconds.', { title: notebookToDelete?.title })}</DialogDescription>
+          <DialogDescription className="text-slate-500 mt-2">{hasTrash
+            ? tr('“{title}” and everything in it will stay in the Trash for 30 days.', { title: notebookToDelete ? tr(notebookToDelete.title) : '' })
+            : tr('"{title}" and everything in it will be deleted. You can undo for a few seconds.', { title: notebookToDelete?.title })}</DialogDescription>
           <DialogFooter className="flex gap-2 mt-6 sm:justify-center">
             <Button variant="ghost" onClick={() => setNotebookToDelete(null)} className="rounded-full flex-1">{tr('Cancel')}</Button>
             <Button variant="destructive" onClick={handleDeleteNotebook} className="rounded-full flex-1">{tr('Delete')}</Button>
@@ -614,7 +638,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
             <Trash2 className="text-red-500 w-8 h-8" />
           </div>
           <DialogTitle className="text-xl font-semibold dark:text-white">{tr('Delete Section?')}</DialogTitle>
-          <DialogDescription className="text-slate-500 mt-2 text-xs">{tr('All pages inside will be deleted. You can undo for a few seconds.')}</DialogDescription>
+          <DialogDescription className="text-slate-500 mt-2">{hasTrash ? tr('It will stay in the Trash for 30 days, with the notes inside.') : tr('All pages inside will be deleted. You can undo for a few seconds.')}</DialogDescription>
           <div className="flex gap-2 mt-6">
             <Button variant="ghost" onClick={() => setSectionToDelete(null)} className="rounded-full flex-1">{tr('Cancel')}</Button>
             <Button variant="destructive" onClick={handleDeleteSection} className="rounded-full flex-1">{tr('Delete')}</Button>
@@ -624,7 +648,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
 
       <Dialog open={!!itemToRename} onOpenChange={() => setItemToRename(null)}>
         <DialogContent className="max-w-[340px] rounded-[32px] bg-white dark:bg-slate-950 p-8 border-none shadow-2xl">
-          <DialogHeader><DialogTitle className="text-xl font-semibold uppercase text-center dark:text-white tracking-tight">{tr('Rename')}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="text-xl font-semibold text-center dark:text-white tracking-tight">{tr('Rename')}</DialogTitle></DialogHeader>
           <div className="flex flex-col items-center space-y-6 pt-2">
             <Input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} className="h-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border-none text-center font-medium dark:text-white" autoFocus onKeyDown={(e) => e.key === 'Enter' && handleUpdateItem()} />
             <Button className="w-full rounded-full h-11 bg-[#7719aa] dark:bg-[#7c3aed]" onClick={handleUpdateItem} disabled={isProcessing}>{tr('Save Changes')}</Button>
@@ -634,7 +658,7 @@ export function ThoughtBook({ notebooks, onRefresh, onPagePatched, userId }: Tho
 
       <Dialog open={isAddingSection} onOpenChange={setIsAddingSection}>
         <DialogContent className="max-w-[340px] rounded-[32px] bg-white dark:bg-slate-950 p-8 border-none shadow-2xl">
-          <DialogHeader><DialogTitle className="text-xl font-semibold uppercase text-center dark:text-white tracking-tight">{tr('New Section')}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="text-xl font-semibold text-center dark:text-white tracking-tight">{tr('New Section')}</DialogTitle></DialogHeader>
           <div className="flex flex-col items-center space-y-6 pt-2">
             <Input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} className="h-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border-none text-center font-medium dark:text-white" autoFocus onKeyDown={(e) => e.key === 'Enter' && handleCreateSection()} />
             <Button className="w-full rounded-full h-11 bg-[#7719aa] dark:bg-[#7c3aed]" onClick={handleCreateSection} disabled={isProcessing}>{tr('Create')}</Button>

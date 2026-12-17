@@ -7,6 +7,11 @@ export type Page = {
   preview?: string | null
   pinned?: boolean
   shared?: boolean
+  // The goal or role it is about; missing in lists, and before the links migration
+  goal_id?: string | null
+  role_id?: string | null
+  // The note's plain text; only in search results
+  search_text?: string | null
   created_at: string
   updated_at: string | null
 }
@@ -26,6 +31,8 @@ export type Notebook = {
   emoji: string | null
   color: string | null
   pinned: boolean | null
+  // Set on the notebooks the app writes to by itself
+  system_key?: string | null
   created_at: string
   sections: Section[]
 }

@@ -14,6 +14,7 @@ import { dueDate, isOverdue } from '@/lib/goals'
 import { GoalCard, type EnhancedGoal } from '@/components/goals/GoalCard'
 import { NewGoalForm, type GoalCategory } from '@/components/goals/NewGoalForm'
 import type { Role } from '@/lib/roles'
+import { LinkedNotes } from '@/components/note/LinkedNotes'
 import type { Vision } from '@/app/protected/goals/page'
 import { Button } from '@/components/ui/button'
 import {
@@ -227,6 +228,8 @@ export default function GoalDetailPage() {
             onDeleteInitiated={() => setConfirmDelete(true)}
           />
         </div>
+
+        <LinkedNotes kind="goal" id={goal.id} canAdd={isOwner} />
 
         <p className="text-[11px] text-muted-foreground text-center pt-2">
           {tr('Created {value}', { value: new Date(goal.created_at).toLocaleDateString(appLocale(), { dateStyle: 'medium' }) })}

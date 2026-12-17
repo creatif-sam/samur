@@ -52,7 +52,8 @@ export async function searchPages(supabase: SupabaseClient, query: string, secti
     if (sectionId) req = req.eq('section_id', sectionId)
     return req
   }
-  const { data, error } = await run(PAGE_LIST_COLUMNS, `title.ilike."*${q}*",search_text.ilike."*${q}*"`)
+  // With the plain text, to show the sentence that matched
+  const { data, error } = await run(`${PAGE_LIST_COLUMNS}, search_text`, `title.ilike."*${q}*",search_text.ilike."*${q}*"`)
   if (!error) return (data ?? []) as unknown as Page[]
 
   // Before the notes migration there's no search_text: match titles only
@@ -127,4 +128,13 @@ export async function ensureSection(supabase: SupabaseClient, notebookId: string
   const { data, error } = await supabase.from('sections').insert({ notebook_id: notebookId, title }).select('id').single()
   if (error || !data) throw error ?? new Error('Could not create section')
   return data.id
+}
+
+// A blank note in General › Notes, ready to open
+export async function createQuickNote(supabase: SupabaseClient, userId: string, link: { goal_id?: string; role_id?: string } = {}): Promise<Page> {
+  const notebookId = await ensureSystemNotebook(supabase, userId, 'general')
+  const sectionId = await ensureSection(supabase, notebookId, 'Notes')
+  const { data, error } = await supabase.from('pages').insert({ section_id: sectionId, title: '', content: '', ...link }).select().single()
+  if (error || !data) throw error ?? new Error('Could not create the note')
+  return withPinned(data as PageRow)
 }

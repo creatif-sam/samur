@@ -18,7 +18,7 @@ import {
   Bold, Italic, List, ListOrdered, Plus,
   CheckSquare, Underline as UnderlineIcon, Strikethrough, Share2, FileDown,
   Highlighter, X, Copy, Undo2, Redo2, Heading2, Quote,
-  MoreVertical, Pin, PinOff, Users, FolderInput, ListTodo, ImagePlus, Loader2,
+  MoreVertical, Pin, PinOff, Users, FolderInput, ListTodo, ImagePlus, Loader2, Target,
 } from 'lucide-react'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -29,6 +29,13 @@ import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { PLACEHOLDER_TITLES, type Page, type PagePatch } from './types'
+import { ensureSection, ensureSystemNotebook, fetchPage } from '@/lib/notes/data'
+import { isNewer, sameNote, saveNote, type NoteBase, type NoteText } from '@/lib/notes/save'
+import { NOTE_TEMPLATES, templateNote } from '@/lib/notes/templates'
+import { loadNoteLink, setNoteLink, type NoteLink } from '@/lib/notes/links'
+import { timeAgo } from '@/lib/notes/recent'
+import { noteToText } from '@/lib/bible/notes'
+import { NoteLinkSheet } from './NoteLinkSheet'
 import { clearDraft, isOffline, loadDraft, saveDraft } from '@/lib/offline'
 import { exportPdf } from '@/lib/exportPdf'
 import DictationButton from '@/components/DictationButton'
@@ -45,7 +52,7 @@ const HIGHLIGHT_COLORS = [
 
 const SAVE_DELAY_MS = 800
 
-type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'offline'
+type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'offline' | 'conflict'
 
 const STATUS_LABEL: Record<SaveStatus, string> = {
   saved: 'Saved',
@@ -53,12 +60,14 @@ const STATUS_LABEL: Record<SaveStatus, string> = {
   saving: 'Saving…',
   error: 'Not saved',
   offline: 'Offline · kept on device',
+  conflict: 'Changed elsewhere',
 }
 
-type NoteDraft = { title: string; content: string }
+// baseAt: the version of the note these changes were made to
+type NoteDraft = NoteText & { baseAt?: string | null }
 
 type ThoughtEditorProps = {
-  page: Pick<Page, 'id' | 'title' | 'content' | 'created_at' | 'pinned' | 'shared'>
+  page: Pick<Page, 'id' | 'title' | 'content' | 'created_at' | 'pinned' | 'shared'> & Partial<Pick<Page, 'section_id' | 'updated_at' | 'goal_id' | 'role_id'>>
   /** Show "Share with partner" (the user has a partner) */
   canShare?: boolean
   /** Close the editor and pick another section for this note */
@@ -68,9 +77,13 @@ type ThoughtEditorProps = {
   onSaved: (patch: PagePatch) => void
   /** Omit to hide the delete button. */
   onDeletePage?: () => void
+  /** Deleted notes go to the Trash, not away after a few seconds */
+  hasTrash?: boolean
+  /** A second copy of this note was saved next to it */
+  onListChanged?: () => void
 }
 
-export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = false, onMove }: ThoughtEditorProps) {
+export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = false, onMove, hasTrash = false, onListChanged }: ThoughtEditorProps) {
   const { tr } = useTranslation()
   const [title, setTitle] = useState(page.title)
   const [status, setStatus] = useState<SaveStatus>('saved')
@@ -87,7 +100,17 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
 
   // Latest values typed vs. last values confirmed by the database
   const latestRef = useRef({ title: page.title, content: page.content ?? '' })
-  const savedRef = useRef({ ...latestRef.current })
+  const savedRef = useRef<NoteBase>({ ...latestRef.current, updated_at: page.updated_at })
+  // Sent, but the answer never came back (it may have been saved all the same)
+  const triedRef = useRef<NoteText | null>(null)
+  // The note was also changed on another device: nothing is saved until you choose
+  const conflictRef = useRef(false)
+  const [conflict, setConflict] = useState<{ server: Page | null } | null>(null)
+  const [resolving, setResolving] = useState(false)
+  // Title and text are both empty: the moment to offer an outline
+  const [blank, setBlank] = useState(!page.title.trim() && isBlankHtml(page.content))
+  const [link, setLink] = useState<NoteLink | null>(null)
+  const [showLinks, setShowLinks] = useState(false)
   const saveTimerRef = useRef<number | null>(null)
   // Saves run one after another so an older save can never land after a newer one
   const saveChainRef = useRef<Promise<void>>(Promise.resolve())
@@ -103,7 +126,13 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
   // Unsaved changes are mirrored to the device so closing the app offline loses nothing
   const draftKey = `note:${page.id}`
   const backupDraft = () => {
-    if (isDirty()) saveDraft<NoteDraft>(draftKey, { ...latestRef.current })
+    if (isDirty()) saveDraft<NoteDraft>(draftKey, { ...latestRef.current, baseAt: savedRef.current.updated_at })
+  }
+
+  const openConflict = (server: Page | null) => {
+    conflictRef.current = true
+    setConflict({ server })
+    setStatus('conflict')
   }
 
   const flushSave = useCallback((): Promise<void> => {
@@ -112,22 +141,26 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
       saveTimerRef.current = null
     }
     saveChainRef.current = saveChainRef.current.then(async () => {
-      if (deletedRef.current || !isDirty()) return
+      if (deletedRef.current || conflictRef.current || !isDirty()) return
       const snapshot = { ...latestRef.current }
       setStatus('saving')
-      const updated_at = new Date().toISOString()
-      const { error } = await supabase
-        .from('pages')
-        .update({ title: snapshot.title, content: snapshot.content, updated_at })
-        .eq('id', page.id)
-      if (error) {
+      const result = await saveNote(supabase, page.id, snapshot, savedRef.current, triedRef.current)
+      if (result.status === 'error') {
+        triedRef.current = snapshot
         backupDraft()
         setStatus(isOffline() ? 'offline' : 'error')
         return
       }
-      savedRef.current = snapshot
-      if (!isDirty()) clearDraft(draftKey)
-      onSavedRef.current({ id: page.id, title: snapshot.title, content: snapshot.content, updated_at })
+      if (result.status === 'conflict') {
+        backupDraft()
+        openConflict(result.server)
+        return
+      }
+      triedRef.current = null
+      savedRef.current = { ...snapshot, updated_at: result.updated_at }
+      if (isDirty()) backupDraft()
+      else clearDraft(draftKey)
+      onSavedRef.current({ id: page.id, title: snapshot.title, content: snapshot.content, updated_at: result.updated_at })
       setStatus(isDirty() ? 'unsaved' : 'saved')
     })
     return saveChainRef.current
@@ -173,9 +206,45 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
     },
     onUpdate: ({ editor }) => {
       latestRef.current.content = editor.getHTML()
+      setBlank(editor.isEmpty && !latestRef.current.title.trim())
       scheduleSave()
     },
   })
+
+  // Show the note as it is in the database, dropping what is on this device
+  const showServer = useCallback((server: Page) => {
+    const next = { title: server.title ?? '', content: server.content ?? '' }
+    latestRef.current = { ...next }
+    savedRef.current = { ...next, updated_at: server.updated_at }
+    triedRef.current = null
+    clearDraft(draftKey)
+    setTitle(next.title)
+    editor?.commands.setContent(next.content, { emitUpdate: false })
+    setBlank(!next.title.trim() && isBlankHtml(next.content))
+    setStatus('saved')
+    onSavedRef.current({ id: page.id, ...next, updated_at: server.updated_at })
+  }, [editor, draftKey, page.id])
+
+  // Back on this note with nothing unsaved: pick up what was written on another device
+  const pickUpChanges = useCallback(async () => {
+    const busy = () => isDirty() || conflictRef.current || deletedRef.current
+    if (busy()) return
+    const server = await fetchPage(supabase, page.id).catch(() => null)
+    if (!server || busy() || !isNewer(server.updated_at, savedRef.current.updated_at)) return
+    if (sameNote(server, savedRef.current)) { savedRef.current.updated_at = server.updated_at; return }
+    showServer(server)
+    toast(trNow('Updated with what you wrote on another device'))
+  }, [page.id, supabase, showServer])
+
+  useEffect(() => {
+    const onReturn = () => { if (document.visibilityState === 'visible') void pickUpChanges() }
+    window.addEventListener('focus', onReturn)
+    document.addEventListener('visibilitychange', onReturn)
+    return () => {
+      window.removeEventListener('focus', onReturn)
+      document.removeEventListener('visibilitychange', onReturn)
+    }
+  }, [pickUpChanges])
 
   // Bring back changes that never reached the server (e.g. app closed while offline)
   useEffect(() => {
@@ -188,7 +257,14 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
     }
     latestRef.current = { title: draft.title, content: draft.content }
     setTitle(draft.title)
+    setBlank(false)
     editor.commands.setContent(draft.content, { emitUpdate: false })
+    // These changes were made to an older version of the note than the one that just loaded
+    const older = draft.baseAt !== undefined
+      ? isNewer(page.updated_at, draft.baseAt)
+      : !!page.updated_at && draft.savedAt < new Date(page.updated_at).getTime()
+    if (older) { openConflict(page as Page); return }
+    if (draft.baseAt) savedRef.current.updated_at = draft.baseAt
     toast(tr('Restored changes that hadn\'t been saved yet'))
     scheduleSave()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -219,7 +295,8 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
     if (editor && editorAreaRef.current) {
       // Small delay to ensure DOM is ready
       const timer = setTimeout(() => {
-        editorAreaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        // A blank note keeps its title and outlines in view
+        if (!editor.isEmpty) editorAreaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         editor.commands.focus('end') // Focus cursor at end of content
       }, 300)
       return () => clearTimeout(timer)
@@ -229,11 +306,96 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
   function handleTitleChange(value: string) {
     setTitle(value)
     latestRef.current.title = value
+    setBlank(!value.trim() && !!editor?.isEmpty)
     scheduleSave()
+  }
+
+  function startFrom(id: string) {
+    const template = NOTE_TEMPLATES.find(t => t.id === id)
+    if (!template || !editor) return
+    const note = templateNote(template)
+    handleTitleChange(note.title)
+    editor.commands.setContent(note.content)
+    editor.commands.focus('start')
+  }
+
+  // --- CHANGED ON TWO DEVICES ---
+  const closeConflict = () => { conflictRef.current = false; setConflict(null) }
+
+  async function keepBoth() {
+    if (!conflict) return
+    setResolving(true)
+    const { server } = conflict
+    const mine = { ...latestRef.current }
+    const copy = { ...mine, title: server ? tr('{title} (copy)', { title: mine.title || tr('Untitled') }) : mine.title }
+    try {
+      const sectionId = server?.section_id ?? page.section_id
+      let error = sectionId ? (await supabase.from('pages').insert({ section_id: sectionId, ...copy })).error : { code: '23503' }
+      if (error && (error.code === '23503' || error.code === '42501')) {
+        // Its section is gone too
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) throw error
+        const general = await ensureSection(supabase, await ensureSystemNotebook(supabase, user.id, 'general'), 'Notes')
+        error = (await supabase.from('pages').insert({ section_id: general, ...copy })).error
+      }
+      if (error) throw error
+      onListChanged?.()
+      toast.success(server ? tr('Both kept. Your text is in “{title}”', { title: copy.title }) : tr('Saved as a new note'))
+      closeConflict()
+      if (server) showServer(server)
+      else leaveDeleted()
+    } catch {
+      toast.error(tr('Couldn\'t save. Check your connection and try again.'))
+    } finally {
+      setResolving(false)
+    }
+  }
+
+  function keepMine() {
+    if (!conflict?.server) return
+    savedRef.current = { title: conflict.server.title ?? '', content: conflict.server.content ?? '', updated_at: conflict.server.updated_at }
+    closeConflict()
+    void flushSave()
+  }
+
+  function keepTheirs() {
+    if (!conflict) return
+    closeConflict()
+    if (conflict.server) showServer(conflict.server)
+    else leaveDeleted()
+  }
+
+  // The note itself is gone: nothing left to save here
+  function leaveDeleted() {
+    deletedRef.current = true
+    clearDraft(draftKey)
+    onListChanged?.()
+    onBack({ isEmpty: false })
+  }
+
+  // --- GOAL OR ROLE ---
+  const canLink = page.goal_id !== undefined
+  useEffect(() => {
+    if (page.goal_id || page.role_id) loadNoteLink(supabase, page).then(setLink).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.id])
+
+  async function chooseLink(next: NoteLink | null) {
+    const before = link
+    setShowLinks(false)
+    setLink(next)
+    try {
+      await setNoteLink(supabase, page.id, next)
+      onSavedRef.current({ id: page.id, goal_id: next?.kind === 'goal' ? next.id : null, role_id: next?.kind === 'role' ? next.id : null })
+    } catch {
+      setLink(before)
+      toast.error(tr('Couldn\'t save. Check your connection and try again.'))
+    }
   }
 
   async function handleBack() {
     await flushSave()
+    if (conflictRef.current) return // choose first
     const isEmpty =
       PLACEHOLDER_TITLES.includes(latestRef.current.title.trim().toLowerCase()) &&
       (editor?.isEmpty ?? !latestRef.current.content)
@@ -346,7 +508,7 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
           <ChevronLeft className="w-5 h-5 mr-0.5" />{' '}{tr('Back')}
         </Button>
         <div className="flex items-center gap-3">
-          <span className={cn('text-[9px] font-bold uppercase tracking-widest', status === 'error' ? 'text-red-200' : status === 'offline' ? 'text-amber-200' : 'opacity-60')}>
+          <span className={cn('text-[9px] font-bold uppercase tracking-widest', status === 'error' || status === 'conflict' ? 'text-red-200' : status === 'offline' ? 'text-amber-200' : 'opacity-60')}>
             {tr(STATUS_LABEL[status])}
           </span>
           {pinned && <Pin className="w-3.5 h-3.5 text-white/70" aria-label={tr('Pinned')} />}
@@ -369,8 +531,13 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
                 </DropdownMenuItem>
               )}
               {onMove && (
-                <DropdownMenuItem onClick={async () => { await flushSave(); onMove() }} className="gap-2">
+                <DropdownMenuItem onClick={async () => { await flushSave(); if (!conflictRef.current) onMove() }} className="gap-2">
                   <FolderInput className="w-4 h-4" />{' '}{tr('Move to…')}
+                </DropdownMenuItem>
+              )}
+              {canLink && (
+                <DropdownMenuItem onClick={() => setShowLinks(true)} className="gap-2">
+                  <Target className="w-4 h-4" />{' '}{tr('Link to a goal or role')}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={sendChecklistToTodos} className="gap-2">
@@ -420,6 +587,24 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
             <span className="flex items-center gap-1.5"><Calendar className="w-3 h-3" /> {new Date(page.created_at).toLocaleDateString(appLocale())}</span>
             <span className="flex items-center gap-1.5"><Clock className="w-3 h-3" /> {new Date(page.created_at).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
           </div>
+          {link && (
+            <button onClick={() => setShowLinks(true)} className="flex max-w-full items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[13px] font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-200">
+              {link.emoji ? <span aria-hidden>{link.emoji}</span> : <Target className="h-3.5 w-3.5 shrink-0" />}
+              <span className="truncate">{tr(link.name)}</span>
+            </button>
+          )}
+          {blank && (
+            <div>
+              <p className="mb-2 text-[13px] text-slate-500 dark:text-slate-400">{tr('Start from an outline')}</p>
+              <div className="flex flex-wrap gap-2">
+                {NOTE_TEMPLATES.map(t => (
+                  <button key={t.id} onClick={() => startFrom(t.id)} className="min-h-11 rounded-full border border-slate-200 px-3.5 text-sm font-medium text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:text-slate-200">
+                    {tr(t.name)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* WRITING AREA */}
@@ -508,7 +693,7 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
             </div>
             <div className="px-5 pt-3 pb-8 space-y-4">
               <h3 className="font-bold text-base text-center text-foreground">{tr('Delete this page?')}</h3>
-              <p className="text-sm text-center text-muted-foreground">{tr('"{value}" will be deleted. You can undo for a few seconds.', { value: title || tr('Untitled') })}</p>
+              <p className="text-sm text-center text-muted-foreground">{hasTrash ? tr('“{title}” will stay in the Trash for 30 days.', { title: title || tr('Untitled') }) : tr('"{value}" will be deleted. You can undo for a few seconds.', { value: title || tr('Untitled') })}</p>
               <div className="flex gap-3">
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
@@ -522,6 +707,39 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
                 >
                   {tr('Delete')}
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showLinks && <NoteLinkSheet current={link} onChoose={chooseLink} onClose={() => setShowLinks(false)} />}
+
+      {/* CHANGED ON TWO DEVICES */}
+      {conflict && (
+        <div className="absolute inset-0 z-[9999] flex items-end justify-center bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
+          <div className="w-full max-w-lg max-h-full overflow-y-auto bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl px-5 pt-6 pb-8 space-y-4">
+            <div className="space-y-1.5">
+              <h3 id="conflict-title" className="text-lg font-bold text-foreground">{conflict.server ? tr('This note was changed in two places') : tr('This note was deleted somewhere else')}</h3>
+              <p className="text-[15px] leading-relaxed text-muted-foreground">
+                {conflict.server ? tr('It was also edited on another device. Nothing is lost: choose what to keep.') : tr('It was deleted on another device while you were writing here.')}
+              </p>
+            </div>
+            <VersionCard label={tr('On this device')} text={latestRef.current} />
+            {conflict.server && (
+              <VersionCard
+                label={tr('On the other device')}
+                when={conflict.server.updated_at ? timeAgo(conflict.server.updated_at) : undefined}
+                text={{ title: conflict.server.title ?? '', content: conflict.server.content ?? '' }}
+              />
+            )}
+            <div className="space-y-2">
+              <button onClick={keepBoth} disabled={resolving} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#7719aa] text-[15px] font-bold text-white disabled:opacity-60">
+                {resolving && <Loader2 className="h-4 w-4 animate-spin" />}{conflict.server ? tr('Keep both') : tr('Save mine as a new note')}
+              </button>
+              <div className="flex gap-2">
+                {conflict.server && <button onClick={keepMine} disabled={resolving} className="h-12 flex-1 rounded-2xl bg-muted px-2 text-sm font-semibold text-foreground disabled:opacity-60">{tr('Keep only this one')}</button>}
+                <button onClick={keepTheirs} disabled={resolving} className="h-12 flex-1 rounded-2xl bg-muted px-2 text-sm font-semibold text-foreground disabled:opacity-60">{conflict.server ? tr('Keep only the other') : tr('Drop my text')}</button>
               </div>
             </div>
           </div>
@@ -582,6 +800,20 @@ export function ThoughtEditor({ page, onBack, onSaved, onDeletePage, canShare = 
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+const isBlankHtml = (html: string | null | undefined) =>
+  typeof html !== 'string' ? !html : !/<img/i.test(html) && !html.replace(/<[^>]*>|&nbsp;/g, '').trim()
+
+function VersionCard({ label, when, text }: { label: string; when?: string; text: NoteText }) {
+  const { tr } = useTranslation()
+  return (
+    <div className="rounded-2xl bg-slate-50 p-3.5 dark:bg-zinc-800">
+      <p className="text-[13px] font-semibold text-violet-700 dark:text-violet-300">{label}{when ? ` · ${when}` : ''}</p>
+      <p className="mt-1 truncate text-[15px] font-semibold text-foreground">{text.title || tr('Untitled')}</p>
+      <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{noteToText(text.content) || tr('(empty note)')}</p>
     </div>
   )
 }

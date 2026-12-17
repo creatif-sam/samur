@@ -116,3 +116,27 @@
   pointer-events: none;
   color: hsl(var(--muted-foreground) / 0.6);
 }
+
+/* Written text (notes, meditations): headings, lists, quotes and checklists, as in the phone app's note editor */
+.prose h1, .prose h2, .prose h3 { margin: 1.1em 0 0.5em; font-weight: 700; line-height: 1.3; }
+.prose h1 { font-size: 1.6em; }
+.prose h2 { font-size: 1.4em; }
+.prose h3 { font-size: 1.2em; }
+.prose > :first-child { margin-top: 0; }
+.prose ul, .prose ol { margin: 0 0 0.75em; padding-left: 1.4em; }
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose li > p { margin: 0.15em 0; }
+.prose blockquote { margin: 0.75em 0; border-left: 3px solid #7719aa; padding-left: 1em; font-style: italic; }
+.prose mark { border-radius: 3px; padding: 0 2px; }
+.prose hr { margin: 1em 0; }
+.prose code { border-radius: 4px; background: rgba(148, 163, 184, 0.2); padding: 0 4px; font-size: 0.9em; }
+.prose pre { overflow-x: auto; border-radius: 10px; background: rgba(148, 163, 184, 0.15); padding: 10px 12px; }
+.prose ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+.prose ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 0.5em; }
+.prose ul[data-type="taskList"] li > label { flex: none; margin-top: 0.3em; user-select: none; }
+.prose ul[data-type="taskList"] li > div { min-width: 0; flex: 1; }
+.prose ul[data-type="taskList"] input[type="checkbox"] { height: 18px; width: 18px; accent-color: #7719aa; }
+.prose ul[data-type="taskList"] li[data-checked="true"] > div { text-decoration: line-through; opacity: 0.6; }
+.prose ul[data-type="taskList"] ul[data-type="taskList"] { margin: 0.2em 0 0; }
+.dark .prose blockquote { border-color: #a78bfa; }

@@ -3,7 +3,7 @@ import { Shield, Lock, Users, Database, Trash2, Mail, Bell, Baby, RefreshCw, Glo
 import Link from 'next/link';
 
 const PrivacyPolicy = () => {
-  const lastUpdated = "December 16, 2026";
+  const lastUpdated = "December 17, 2026";
 
   return (
     <div className="min-h-screen bg-white text-gray-800 font-sans">
@@ -220,6 +220,10 @@ const PrivacyPolicy = () => {
             <li>
               <strong>Delete specific data:</strong> Use the <em>Delete Data</em> option in your profile settings
               (available at <code>/protected/delete-data</code> in the app) to remove individual categories of content.
+            </li>
+            <li>
+              <strong>Deleted notes:</strong> Notes, sections and notebooks you delete stay in the Trash for
+              30 days so you can bring them back, then they are removed. You can empty the Trash at any time.
             </li>
             <li>
               <strong>Delete your account:</strong> Use the <em>Delete Account</em> option in your profile settings

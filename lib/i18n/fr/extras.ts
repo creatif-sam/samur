@@ -36,7 +36,6 @@ export const EXTRAS: Record<string, string> = {
   'Partner disconnected': 'Partenaire déconnecté',
   'Could not load users': 'Impossible de charger les utilisateurs',
   'Empty note': 'Note vide',
-  'Empty page...': 'Page vide…',
   '{label} deleted': '{label} supprimé',
   'Notebook': 'Carnet',
   'Start writing…': 'Commence à écrire…',

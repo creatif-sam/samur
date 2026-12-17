@@ -36,8 +36,8 @@ export const HELP_FR: Record<HelpTopic, { title: string; text: string }> = {
 
   // ── Notes ──
   'library.feed': { title: 'Fil', text: 'Les livres que tu partages avec ton partenaire sont sur Notre étagère, avec vos deux progressions. Les notes écrites en notant tes pages apparaissent ici ; touche un livre pour ne voir que ses notes, et aime celles qui te parlent.' },
-  'notes.library': { title: 'Bibliothèque de notes', text: 'Tes carnets sont ici. Ouvre-en un pour voir ses sections et ses pages. Tes notes de lecture biblique, de journal et de prière sont rangées pour toi dans leurs propres carnets. Épingle carnets ou notes pour les garder en haut.' },
-  'notes.editor': { title: 'Écrire une note', text: 'Ta note s’enregistre toute seule. Le menu ⋯ peut l’épingler, la partager avec ton partenaire, la déplacer, transformer une liste ou des puces en tâches d’agenda, ou l’exporter.' },
+  'notes.library': { title: 'Tes notes', text: '« Pages récentes » montre tes dernières notes, et « Carnets » où elles sont rangées. Tes notes de lecture biblique, de journal et de prière sont rangées pour toi dans leurs propres carnets, et les boutons au-dessus des notes montrent une sorte à la fois. Le bouton ⋯ épingle, déplace ou supprime. Épingle carnets ou notes pour les garder en haut. Ce que tu supprimes attend 30 jours dans la corbeille, sous tes carnets, au cas où tu voudrais le récupérer.' },
+  'notes.editor': { title: 'Écrire une note', text: 'Ta note s’enregistre toute seule. Tant qu’elle est vide, tu peux partir d’un plan, comme des notes de prédication. Si tu l’as aussi modifiée sur un autre appareil, tu choisis ce que tu gardes. Le menu ⋯ peut l’épingler, la partager avec ton partenaire, la déplacer, la lier à un objectif ou à un rôle, transformer une liste ou des puces en tâches d’agenda, ou l’exporter.' },
 
   // ── Lecture ──
   'reading.page': { title: 'Bibliothèque', text: 'Lire suit tes livres et tes pages. Le fil montre les livres et les notes que tu partages avec ton partenaire. Créer enregistre des sessions de travail concentré.' },

@@ -114,12 +114,12 @@ export const HELP = {
     text: 'Books you share with your partner sit on Our shelf, with both of your progress. The notes you write when logging pages show here; tap a book to see only its notes, and like the ones that speak to you.',
   },
   'notes.library': {
-    title: 'Notes library',
-    text: 'Your notebooks live here. Open one to see its sections and pages. Notes from your Bible reading, journal and prayers are filed into their own notebooks for you. Pin notebooks or notes to keep them on top.',
+    title: 'Your notes',
+    text: 'Recent Pages shows your latest notes, and Notebooks shows where they are kept. Notes from your Bible reading, journal and prayers are filed into their own notebooks for you, and the buttons above the notes show one kind at a time. The ⋯ button pins, moves or deletes. Pin notebooks or notes to keep them on top. What you delete waits 30 days in the Trash, under your notebooks, in case you want it back.',
   },
   'notes.editor': {
     title: 'Writing a note',
-    text: 'Your note saves by itself. The ⋯ menu can pin it, share it with your partner, move it, turn a checklist or bullet points into planner to-dos, or export it.',
+    text: 'Your note saves by itself. While it is empty you can start from an outline, like sermon notes. If you also changed it on another device, you choose what to keep. The ⋯ menu can pin it, share it with your partner, move it, link it to a goal or role, turn a checklist or bullet points into planner to-dos, or export it.',
   },
 
   // ── Reading ──

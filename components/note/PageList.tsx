@@ -3,7 +3,7 @@
 import { appLocale } from '@/lib/i18n'
 import { useTranslation } from '@/contexts/TranslationContext'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FileText, Pencil, Trash2, Search, X, Pin, PinOff, FolderInput, Users, MoreVertical, Loader2 } from 'lucide-react'
+import { Pencil, Trash2, Search, X, Pin, PinOff, FolderInput, Users, MoreVertical, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -122,14 +122,14 @@ export function PageList({ section, onSelect, onDeletePage, onTogglePin, onMoveP
   return (
     <main className="flex-grow overflow-y-auto flex flex-col font-poppins transition-all">
       {/* SEARCH + SORT */}
-      <div className="px-6 py-4 sticky top-0 bg-white/80 dark:bg-[#0f172a]/80 backdrop-blur-md z-10 border-b border-slate-50 dark:border-slate-800 space-y-2">
+      <div className="space-y-1 px-4 pt-4">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
             placeholder={tr('Search titles and text…')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 pr-9 h-10 rounded-xl bg-slate-50/50 dark:bg-slate-900/50 border-none text-[13px] font-medium text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-[#7719aa]"
+            className="pl-10 pr-9 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-base md:text-base text-slate-700 dark:text-slate-200 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-[#7719aa]"
           />
           {searching ? (
             <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 animate-spin text-slate-400" />
@@ -144,14 +144,14 @@ export function PageList({ section, onSelect, onDeletePage, onTogglePin, onMoveP
           )}
         </div>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             {tr('{filteredPagesCount} {filteredPagesCount:note|notes}', { filteredPagesCount: filteredPages.length })}
           </p>
           <select
             value={sort}
             onChange={e => chooseSort(e.target.value as SortMode)}
             aria-label={tr('Sort notes')}
-            className="bg-transparent text-[11px] font-semibold text-slate-500 dark:text-slate-400 focus:outline-none"
+            className="h-11 bg-transparent text-right text-sm font-semibold text-slate-600 dark:bg-[#0f172a] dark:text-slate-300 focus:outline-none"
           >
             {(Object.keys(SORT_LABELS) as SortMode[]).map(m => <option key={m} value={m}>{tr(SORT_LABELS[m])}</option>)}
           </select>
@@ -169,36 +169,35 @@ export function PageList({ section, onSelect, onDeletePage, onTogglePin, onMoveP
               onPointerLeave={clearLongPressTimer}
               onPointerCancel={clearLongPressTimer}
               onContextMenu={(e) => { e.preventDefault(); setActionPage(p) }}
-              className="group px-4 py-3.5 border-b border-slate-50 dark:border-slate-800 flex items-start gap-3 active:bg-slate-50 dark:active:bg-slate-900 rounded-xl transition-all cursor-pointer select-none"
+              className="group px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-start gap-2 active:bg-slate-50 dark:active:bg-slate-900 cursor-pointer select-none"
             >
-              <FileText className="w-4 h-4 mt-0.5 shrink-0 text-slate-300 dark:text-slate-600" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   {p.pinned && <Pin className="w-3 h-3 text-[#7719aa] dark:text-[#a78bfa] shrink-0" />}
-                  <span className="text-[14px] font-medium text-slate-700 dark:text-slate-200 truncate tracking-tight">
+                  <span className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
                     {p.title || tr('Untitled')}
                   </span>
                   {p.shared && <Users className="w-3 h-3 text-slate-400 shrink-0" aria-label={tr('Shared with partner')} />}
                 </div>
                 {p.preview?.trim() && (
-                  <p className="text-[12px] text-slate-400 dark:text-slate-500 line-clamp-2 leading-snug mt-0.5">{p.preview}</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-2 leading-snug mt-0.5">{p.preview}</p>
                 )}
-                <p className="text-[10px] text-slate-400 dark:text-slate-600 mt-1">{formatWhen(p)}</p>
+                <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-1">{formatWhen(p)}</p>
               </div>
               <button
                 onPointerDown={e => e.stopPropagation()}
                 onPointerUp={e => e.stopPropagation()}
                 onClick={e => { e.stopPropagation(); setActionPage(p) }}
                 aria-label={tr('Note actions')}
-                className="p-1.5 -mr-1 rounded-full text-slate-300 hover:text-slate-500 dark:text-slate-600"
+                className="-mr-3 -mt-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-500 dark:text-slate-400"
               >
-                <MoreVertical className="w-4 h-4" />
+                <MoreVertical className="w-5 h-5" />
               </button>
             </div>
           ))
         ) : (
           <div className="py-20 text-center">
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+            <p className="text-base text-slate-600 dark:text-slate-400">
               {searchQuery ? (searching ? tr('Searching…') : tr('No results found')) : tr('No pages in this section')}
             </p>
           </div>
@@ -211,17 +210,17 @@ export function PageList({ section, onSelect, onDeletePage, onTogglePin, onMoveP
             <DialogTitle className="text-center truncate">{actionPage?.title || tr('Untitled')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
-            <Button variant="outline" className="w-full justify-start gap-2" onClick={() => act(onSelect)}>
+            <Button variant="outline" className="h-12 w-full justify-start gap-2 text-[15px]" onClick={() => act(onSelect)}>
               <Pencil className="w-4 h-4" />{' '}{tr('Open note')}
             </Button>
-            <Button variant="outline" className="w-full justify-start gap-2" onClick={() => act(onTogglePin)}>
+            <Button variant="outline" className="h-12 w-full justify-start gap-2 text-[15px]" onClick={() => act(onTogglePin)}>
               {actionPage?.pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
               {actionPage?.pinned ? tr('Unpin') : tr('Pin to top')}
             </Button>
-            <Button variant="outline" className="w-full justify-start gap-2" onClick={() => act(onMovePage)}>
+            <Button variant="outline" className="h-12 w-full justify-start gap-2 text-[15px]" onClick={() => act(onMovePage)}>
               <FolderInput className="w-4 h-4" />{' '}{tr('Move to…')}
             </Button>
-            <Button variant="outline" className="w-full justify-start gap-2 text-red-600 hover:text-red-700" onClick={() => act(onDeletePage)}>
+            <Button variant="outline" className="h-12 w-full justify-start gap-2 text-[15px] text-red-600 hover:text-red-700" onClick={() => act(onDeletePage)}>
               <Trash2 className="w-4 h-4" />{' '}{tr('Delete note')}
             </Button>
           </div>
