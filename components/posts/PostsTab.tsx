@@ -17,6 +17,7 @@ import PostCard, { type PostWithProfile } from '@/components/posts/PostCard'
 import DailyJournalModal from '@/components/posts/DailyJournalModal'
 import { cn } from '@/lib/utils'
 import { MAX_POST_PHOTOS, deletePostImages, uploadPostImage } from '@/lib/postImages'
+import { NEW_NOTIFICATION } from '@/lib/notifications/live'
 
 const PAGE_SIZE = 15
 const COMPOSER_DRAFT_KEY = 'post-composer'
@@ -57,6 +58,11 @@ export default function PostsTab() {
   const [me, setMe] = useState<{ name: string; avatar: string | null }>({ name: 'You', avatar: null })
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
+  // The search the list was read with: every post is searched, not only those on screen
+  const [term, setTerm] = useState('')
+  // Goes up each time the first page is read again, so the cards take new likes and comments
+  const [version, setVersion] = useState(0)
+  const latestRead = useRef(0)
   const [showSearch, setShowSearch] = useState(false)
   // Partner posts newer than this were posted since your last visit
   const [seenBefore, setSeenBefore] = useState<string | null>(null)
@@ -116,24 +122,28 @@ export default function PostsTab() {
   }
 
   // Your own posts (shared or private) plus your partner's shared posts, newest first
-  async function loadPage(uid: string, pid: string | null, offset: number) {
+  async function loadPage(uid: string, pid: string | null, offset: number, search = '', size = PAGE_SIZE) {
     const supabase = createClient()
+    const ticket = ++latestRead.current
     if (offset > 0) setLoadingMore(true)
     try {
       let q = supabase
         .from('posts')
         .select(`*, profiles:author_id (name, avatar_url)`)
         .order('created_at', { ascending: false })
-        .range(offset, offset + PAGE_SIZE) // one extra row tells us if there's more
+        .range(offset, offset + size) // one extra row tells us if there's more
       q = pid
         ? q.or(`author_id.eq.${uid},and(author_id.eq.${pid},visibility.eq.shared)`)
         : q.eq('author_id', uid)
+      if (search) q = q.ilike('content', `%${search.replace(/[\\%_]/g, c => `\\${c}`)}%`)
 
       const { data, error } = await q
       if (error) throw error
+      // A newer read (another search, a refresh) has started: this one is out of date
+      if (ticket !== latestRead.current) return
       const rows = (data ?? []) as PostWithProfile[]
-      const page = rows.slice(0, PAGE_SIZE)
-      setHasMore(rows.length > PAGE_SIZE)
+      const page = rows.slice(0, size)
+      setHasMore(rows.length > size)
 
       // Likes and comments for the whole page in two queries
       const ids = page.map(p => p.id)
@@ -154,6 +164,7 @@ export default function PostsTab() {
         ? { reactions: nextReactions, comments: nextComments }
         : { reactions: { ...prev.reactions, ...nextReactions }, comments: { ...prev.comments, ...nextComments } })
       setPosts(prev => (offset === 0 ? page : [...prev, ...page]))
+      if (offset === 0) setVersion(v => v + 1)
     } catch (err) {
       console.error('Failed to load posts', err)
       toast.error(tr('Couldn\'t load posts. Check your connection.'))
@@ -166,7 +177,7 @@ export default function PostsTab() {
   async function refresh() {
     if (!userId || refreshing) return
     setRefreshing(true)
-    await loadPage(userId, partnerId, 0)
+    await loadPage(userId, partnerId, 0, term, Math.max(PAGE_SIZE, posts.length))
     setRefreshing(false)
   }
 
@@ -243,7 +254,7 @@ export default function PostsTab() {
       if (!res.ok) { toast.error(result.error || tr('Failed to publish post')); return }
       toast.success(visibility === 'shared' ? tr('Shared with {value}', { value: partnerName || tr('your partner') }) : tr('Saved privately'))
       resetComposer()
-      await loadPage(userId, partnerId, 0)
+      await loadPage(userId, partnerId, 0, term)
     } catch (err) {
       console.error('Network error while posting:', err)
       toast.error(tr('Couldn\'t post. Your text is kept as a draft; try again when you\'re online.'))
@@ -290,6 +301,64 @@ export default function PostsTab() {
     }
     return true
   }
+
+  // Share a private post with your partner (they hear about it), or keep a shared one to yourself
+  async function setPostVisibility(id: string, next: 'private' | 'shared') {
+    const { error } = await createClient()
+      .from('posts')
+      .update({ visibility: next, partner_id: next === 'shared' ? partnerId : null })
+      .eq('id', id)
+    if (error) {
+      toast.error(tr('Couldn\'t change who can see it'))
+      return false
+    }
+    const post = posts.find(p => p.id === id)
+    setPosts(prev => prev.map(p => (p.id === id ? { ...p, visibility: next } : p)))
+    toast.success(next === 'shared' ? tr('Shared with {value}', { value: partnerName || tr('your partner') }) : tr('Now just for you'))
+    if (next === 'shared' && partnerId && post) {
+      const words = parsePost(post.content).body
+      fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetUserId: partnerId,
+          type: 'post',
+          title: 'New post from your partner 🤍',
+          body: words ? words.slice(0, 60) + (words.length > 60 ? '...' : '') : '📷',
+          url: '/protected/posts?tab=posts',
+        }),
+      }).catch(() => {})
+    }
+    return true
+  }
+
+  // Search every post, not only the ones on screen (a moment after typing stops)
+  useEffect(() => {
+    if (!userId) return
+    const next = query.trim()
+    if (next === term) return
+    const timer = setTimeout(() => { setTerm(next); void loadPage(userId, partnerId, 0, next) }, 350)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, userId])
+
+  // Read the feed again when your partner posts, comments or likes, and on coming back to the app
+  const readAgain = useRef(() => {})
+  readAgain.current = () => { if (userId) void loadPage(userId, partnerId, 0, term, Math.max(PAGE_SIZE, posts.length)) }
+  useEffect(() => {
+    let last = Date.now()
+    const again = () => { last = Date.now(); readAgain.current() }
+    const onNews = (e: Event) => {
+      if (['post', 'comment', 'mention', 'like'].includes((e as CustomEvent<{ type?: string }>).detail?.type ?? '')) again()
+    }
+    const onBack = () => { if (document.visibilityState === 'visible' && Date.now() - last > 30_000) again() }
+    window.addEventListener(NEW_NOTIFICATION, onNews)
+    document.addEventListener('visibilitychange', onBack)
+    return () => {
+      window.removeEventListener(NEW_NOTIFICATION, onNews)
+      document.removeEventListener('visibilitychange', onBack)
+    }
+  }, [])
 
   async function deletePost(id: string) {
     const supabase = createClient()
@@ -628,6 +697,8 @@ export default function PostsTab() {
                 isNew={isNew(post)}
                 partnerName={partnerName}
                 onToggleAnswered={toggleAnswered}
+                onSetVisibility={partnerId ? setPostVisibility : undefined}
+                version={version}
                 highlight={query.trim()}
                 initialReactions={feed.reactions[post.id] ?? []}
                 initialComments={feed.comments[post.id] ?? []}
@@ -640,7 +711,7 @@ export default function PostsTab() {
 
         {hasMore && (
           <button
-            onClick={() => loadPage(userId, partnerId, posts.length)}
+            onClick={() => loadPage(userId, partnerId, posts.length, term)}
             disabled={loadingMore}
             className="w-full py-3 rounded-2xl border border-border text-sm font-semibold text-muted-foreground disabled:opacity-60"
           >

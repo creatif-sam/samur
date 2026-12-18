@@ -2,7 +2,7 @@
 
 import { appLocale } from '@/lib/i18n'
 import { useTranslation } from '@/contexts/TranslationContext'
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { Post, PostReaction, PostComment, Profile } from '@/lib/types';
@@ -44,6 +44,10 @@ interface PostCardProps {
   highlight?: string;
   partnerName?: string;
   onToggleAnswered?: (id: string, answered: boolean) => Promise<boolean>;
+  // Your own posts: share a private one, or make a shared one private again
+  onSetVisibility?: (id: string, visibility: 'private' | 'shared') => Promise<boolean>;
+  // Changes each time the feed is read again, so new likes and comments show
+  version?: number;
 }
 
 // Nest a flat comment list by parent_comment_id (replies to replies included)
@@ -63,7 +67,7 @@ function descendantIds(flat: PostComment[], id: string): string[] {
   return children.flatMap(c => [c.id, ...descendantIds(flat, c.id)]);
 }
 
-export default function PostCard({ post, currentUserId, initialReactions, initialComments, onUpdate, onDelete, isNew, highlight = '', partnerName, onToggleAnswered }: PostCardProps) {
+export default function PostCard({ post, currentUserId, initialReactions, initialComments, onUpdate, onDelete, isNew, highlight = '', partnerName, onToggleAnswered, onSetVisibility, version }: PostCardProps) {
   const { tr } = useTranslation()
   const [reactions, setReactions] = useState<PostReaction[]>(initialReactions);
   const [comments, setComments] = useState<PostComment[]>(initialComments);
@@ -73,6 +77,12 @@ export default function PostCard({ post, currentUserId, initialReactions, initia
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
   const commentBox = useRef<HTMLTextAreaElement | null>(null);
   const [loading, setLoading] = useState(false);
+  // Read again (a refresh, or news from your partner): take the new likes and comments
+  useEffect(() => {
+    setReactions(initialReactions);
+    setComments(initialComments);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(post.content);
@@ -210,7 +220,8 @@ export default function PostCard({ post, currentUserId, initialReactions, initia
         // Let the author know (not when liking your own post)
         if (post.author_id && post.author_id !== currentUserId) {
           const { data: { user } } = await supabase.auth.getUser();
-          const userName = user?.user_metadata?.name || 'Your partner';
+          const { data: me } = await supabase.from('profiles').select('name').eq('id', currentUserId).maybeSingle();
+          const userName = me?.name || user?.user_metadata?.name || 'Your partner';
           fetch('/api/notifications', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -265,6 +276,8 @@ export default function PostCard({ post, currentUserId, initialReactions, initia
         onCopy={copyText}
         answered={isPrayer && isMine && onToggleAnswered ? answered : undefined}
         onToggleAnswered={() => onToggleAnswered?.(post.id, !answered)}
+        partnerName={partnerName}
+        onSetVisibility={isMine && onSetVisibility ? () => onSetVisibility(post.id, post.visibility === 'shared' ? 'private' : 'shared') : undefined}
       />
 
       {/* Photo posts: the photo first, like a feed; the words come after the icons */}

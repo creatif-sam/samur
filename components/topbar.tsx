@@ -12,6 +12,7 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import Greeting from '@/components/home/Greeting'
 import { Search, User } from 'lucide-react'
+import { NEW_NOTIFICATION } from '@/lib/notifications/live'
 
 export function Topbar() {
   const { tr } = useTranslation()
@@ -70,6 +71,8 @@ export function Topbar() {
             setNotifications(prev => [newNotif, ...prev])
             setUnreadCount(prev => prev + 1)
             setActivePreview(newNotif)
+            // Pages that show what it is about (Posts) read again
+            window.dispatchEvent(new CustomEvent(NEW_NOTIFICATION, { detail: newNotif }))
             setTimeout(() => setActivePreview(null), 5000)
             notificationSound.play().catch(() => {})
           }

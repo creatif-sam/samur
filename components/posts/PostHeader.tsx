@@ -20,9 +20,12 @@ interface PostHeaderProps {
   // Defined only for your own prayer requests
   answered?: boolean
   onToggleAnswered?: () => void
+  partnerName?: string
+  // Your own posts: shares a private one, or makes a shared one private
+  onSetVisibility?: () => void
 }
 
-export function PostHeader({ post, currentUserId, isNew, onEdit, onDelete, onCopy, answered, onToggleAnswered }: PostHeaderProps) {
+export function PostHeader({ post, currentUserId, isNew, onEdit, onDelete, onCopy, answered, onToggleAnswered, partnerName, onSetVisibility }: PostHeaderProps) {
   const { tr } = useTranslation()
   const isMine = currentUserId === post.author_id
   const created = new Date(post.created_at)
@@ -64,6 +67,13 @@ export function PostHeader({ post, currentUserId, isNew, onEdit, onDelete, onCop
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={onCopy}><Copy className="h-4 w-4 mr-2" />{' '}{tr('Copy text')}</DropdownMenuItem>
+          {onSetVisibility && (
+            <DropdownMenuItem onClick={onSetVisibility}>
+              {post.visibility === 'shared'
+                ? <><Lock className="h-4 w-4 mr-2" />{' '}{tr('Make it only for me')}</>
+                : <><Users className="h-4 w-4 mr-2" />{' '}{partnerName ? tr('Share with {partnerName}', { partnerName }) : tr('Share with my partner')}</>}
+            </DropdownMenuItem>
+          )}
           {isMine && <DropdownMenuItem onClick={onEdit}><Edit className="h-4 w-4 mr-2" />{' '}{tr('Edit')}</DropdownMenuItem>}
           {isMine && <DropdownMenuItem onClick={onDelete} className="text-red-600"><Trash2 className="h-4 w-4 mr-2" />{' '}{tr('Delete')}</DropdownMenuItem>}
         </DropdownMenuContent>
