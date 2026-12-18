@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { detectMentions, getPartnerId } from '@/lib/mentions'
+import { detectMentions, getPartnerId, mentionsName } from '@/lib/mentions'
 import { notify } from '@/lib/push-notifications'
 
 // Add a comment to a post, or a reply to a comment (parentId)
@@ -45,7 +45,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: dbError.message }, { status: 500 })
     }
 
-    const senderName = sender.user_metadata?.name || 'Your partner'
+    const { data: me } = await supabase.from('profiles').select('name').eq('id', sender.id).maybeSingle()
+    const senderName = me?.name || sender.user_metadata?.name || 'Your partner'
     const snippet = text.length > 50 ? `${text.slice(0, 50)}…` : text
     const postOwnerId = (comment.post as { author_id?: string } | null)?.author_id ?? null
     const notified = new Set<string>([sender.id])
@@ -81,14 +82,11 @@ export async function POST(req: Request) {
       if (partnerId && !notified.has(partnerId)) {
         const { data: partnerProfile } = await supabase
           .from('profiles')
-          .select('name, full_name')
+          .select('name')
           .eq('id', partnerId)
-          .single()
+          .maybeSingle()
 
-        const partnerMentioned = mentions.some(mention =>
-          mention.toLowerCase() === partnerProfile?.name?.toLowerCase() ||
-          mention.toLowerCase() === partnerProfile?.full_name?.toLowerCase()
-        )
+        const partnerMentioned = mentionsName(mentions, partnerProfile?.name)
 
         if (partnerMentioned) {
           await notify({
