@@ -23,7 +23,7 @@ export const HELP = {
   },
   'goals.week': {
     title: 'Your week',
-    text: 'Choose one or two big rocks for each role. Tap a rock to set how many sessions it needs, like 3 for Run three times. Book time with the calendar icon; ticking the sessions in the planner finishes the rock.',
+    text: 'Plan by the week, not only the day: a week gives balance and context. 1 Roles: the key roles you will live this week, like individual, family, work, church or community. 2 Goals: two or three important results per role for the next seven days, tied where you can to your longer mission. Include Quadrant II goals, important but not urgent, on purpose. 3 Schedule: place them in the week as blocks or priorities, review what is already there, and leave unscheduled space for people and surprises. Schedule your priorities; don\'t just prioritize what is already on your schedule. 4 Adapt daily: each morning, review the day inside the week and adjust with integrity. Ordering the day A, B, C helps only once mission, roles and balance have set the context. Tap a rock to set its sessions.',
   },
   'goals.life': {
     title: 'Life mission and vision',

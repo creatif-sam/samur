@@ -43,7 +43,7 @@ export async function GET(request: Request) {
         userId: user.id,
         type: 'week_plan',
         title: translate(lang, 'Plan your week 🗓️'),
-        body: translate(lang, 'Choose one or two big rocks per role, then book time for them.'),
+        body: translate(lang, 'Choose two or three big rocks per role, then book time for them.'),
         url: '/protected/goals?tab=week',
         tag: `week-plan-${today}`,
       })

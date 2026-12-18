@@ -27,7 +27,7 @@ export default function RocksStrip({ rocks, total, rolesMap, progress = {}, onSc
       </div>
       {total === 0 ? (
         <Link href="/protected/goals?tab=week" className="block text-xs font-semibold text-violet-600 dark:text-violet-400">
-          {tr('Choose one or two big rocks per role for this week →')}
+          {tr('Choose two or three big rocks per role for this week →')}
         </Link>
       ) : rocks.length === 0 ? (
         <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{tr('Every big rock has time booked or is done ✓')}</p>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslation } from '@/contexts/TranslationContext'
-import { trNow } from '@/lib/i18n'
+import { appLocale, trNow } from '@/lib/i18n'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -11,9 +11,9 @@ import type { Goal } from '@/lib/types'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import ScheduleGoalDialog from '@/components/goals/ScheduleGoalDialog'
-import { addDays, toLocalDateKey } from '@/lib/dates'
+import { addDays, parseDateKey, toLocalDateKey } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { loadWeek, rockProgress, rockTarget, type RockProgress } from '@/lib/planner/week'
+import { dayLoad, loadWeek, rockProgress, rockTarget, type RockProgress, type WeekDay } from '@/lib/planner/week'
 import { NEEDS_UPDATE, groupRolesByCategory, isMissingRoles, loadRocks, sortRoles, weekLabel, weekStart, type Role, type RoleCategory, type WeeklyRock } from '@/lib/roles'
 
 type RoleGoal = Goal & { role_id?: string | null }
@@ -36,8 +36,10 @@ interface Props {
   columns?: boolean      // roles side by side on a computer, where the page is wide enough
 }
 
-// The big rocks of one week. Only roles with a rock take up room; the others wait as a row of
-// chips, and everything about one rock (sessions, time, removing it) is in its sheet.
+// The big rocks of one week, planned the way Covey teaches in Habit 3: identify your roles,
+// select two or three goals for each, schedule them into the week, then adapt day by day.
+// Only roles with a rock take up room; the others wait as a row of chips, and everything
+// about one rock (sessions, time, removing it) is in its sheet.
 export default function WeekView({ userId, ready, roles, categories = [], goals, initialRocks, initialWeek, columns }: Props) {
   const { tr } = useTranslation()
   const thisWeek = weekStart(toLocalDateKey(new Date()))
@@ -54,9 +56,16 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
   const goalById = useMemo(() => Object.fromEntries(goals.map(g => [g.id, g])), [goals])
 
   // Sessions booked (and done) in the planner this week for each big rock, repeats included
+  // The same days also show which days of the week have no room left
   const [progress, setProgress] = useState<RockProgress>({})
+  const [days, setDays] = useState<WeekDay[]>([])
   const loadBooked = useCallback(async (w: string) => {
-    try { setProgress(rockProgress(await loadWeek(createClient(), userId, w), userId)) } catch { /* shown without progress */ }
+    setDays([])
+    try {
+      const loaded = await loadWeek(createClient(), userId, w)
+      setDays(loaded)
+      setProgress(rockProgress(loaded, userId))
+    } catch { setDays([]) /* shown without progress */ }
   }, [userId])
 
   const load = useCallback(async (w: string) => {
@@ -84,6 +93,7 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
   const shownRocks = rocks.filter(r => r.role_id === null || activeIds.has(r.role_id))
   const total = shownRocks.length
   const done = shownRocks.filter(r => r.done).length
+  const booked = shownRocks.filter(r => r.done || (progress[r.id]?.booked ?? 0) >= rockTarget(r)).length
 
   async function add(roleId: string | null, text: string, goalId: string | null = null, target = 1) {
     const clean = text.trim().slice(0, 200)
@@ -186,6 +196,16 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
         )}
       </div>
 
+      {!loading && active.length > 0 && (
+        <Steps
+          roles={active.length}
+          planned={active.filter(r => rocks.some(k => k.role_id === r.id)).length}
+          rocks={total}
+          booked={booked}
+          today={week === thisWeek ? todaySessions(days, toLocalDateKey(new Date()), userId) : null}
+        />
+      )}
+
       {carry.length > 0 && !loading && (
         <div className="flex min-h-11 items-center gap-3 text-sm">
           <p className="min-w-0 flex-1 text-muted-foreground">{tr('{carryCount} big {carryCount:rock|rocks} from last week {carryCount:is|are} unfinished.', { carryCount: carry.length })}</p>
@@ -223,7 +243,7 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
           {empty.length > 0 && (
             <section>
               {total === 0
-                ? <p className="mb-3 text-[15px] font-semibold">{tr('Choose one or two big rocks for each role.')}</p>
+                ? <p className="mb-3 text-[15px] font-semibold">{tr('Choose two or three big rocks for each role.')}</p>
                 : <h3 className="mb-2.5 text-[13px] font-semibold text-muted-foreground">{tr('No big rock yet')}</h3>}
               <div className="flex flex-wrap gap-2">
                 {empty.map(s => (
@@ -234,6 +254,8 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
               </div>
             </section>
           )}
+
+          {total > 0 && week >= thisWeek && <SpaceNote days={days} from={week === thisWeek ? toLocalDateKey(new Date()) : week} userId={userId} />}
         </>
       )}
 
@@ -278,6 +300,64 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
 }
 
 type Progress = RockProgress[string] | undefined
+
+// Sessions of big rocks booked for today: what to look at first when adapting the day
+function todaySessions(days: WeekDay[], today: string, userId: string) {
+  const day = days.find(d => d.day === today)
+  return day ? day.tasks.filter(t => t.rock_id && (!t.owner_id || t.owner_id === userId)).length : 0
+}
+
+// Covey's four steps for the week, each with where it stands: one quiet row (two on a phone), no extra cards.
+function Steps({ roles, planned, rocks, booked, today }: { roles: number; planned: number; rocks: number; booked: number; today: number | null }) {
+  const { tr } = useTranslation()
+  const steps: { label: string; status: string; done: boolean; href?: string }[] = [
+    { label: tr('Roles'), status: tr('{n} {n:role|roles}', { n: roles }), done: roles > 0 },
+    { label: tr('Goals'), status: rocks === 0 ? tr('None yet') : tr('{planned} of {roles} roles', { planned, roles }), done: rocks > 0 && planned === roles },
+    { label: tr('Schedule'), status: rocks === 0 ? '–' : tr('{booked} of {rocks} booked', { booked, rocks }), done: rocks > 0 && booked === rocks },
+    today === null
+      ? { label: tr('Adapt daily'), status: tr('Each morning'), done: false }
+      : { label: tr('Adapt daily'), status: today > 0 ? tr('{n} today', { n: today }) : tr('Open today'), done: false, href: '/protected/planner' },
+  ]
+  return (
+    <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+      {steps.map((s, i) => {
+        const body = (
+          <>
+            <span className="flex items-center gap-1.5">
+              <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold', s.done ? 'bg-violet-600 text-white' : 'bg-foreground/10 text-muted-foreground')}>
+                {s.done ? <Check className="h-3 w-3" strokeWidth={3} /> : i + 1}
+              </span>
+              <span className="truncate text-[13px] font-semibold">{s.label}</span>
+            </span>
+            <span className={cn('mt-0.5 block truncate text-xs', s.href ? 'text-violet-700 dark:text-violet-300' : 'text-muted-foreground')}>{s.status}</span>
+          </>
+        )
+        return (
+          <li key={s.label} className="min-w-0">
+            {s.href
+              ? <Link href={s.href} className="block rounded-2xl bg-muted/50 px-2.5 py-2 hover:bg-muted">{body}</Link>
+              : <div className="rounded-2xl bg-muted/50 px-2.5 py-2">{body}</div>}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+// Leave room for people and surprises: name the days still ahead that have no free time left
+function SpaceNote({ days, from, userId }: { days: WeekDay[]; from: string; userId: string }) {
+  const { tr } = useTranslation()
+  const full = days.filter(d => d.day >= from && dayLoad(d.tasks.filter(t => !t.owner_id || t.owner_id === userId)).full)
+  if (full.length === 0) return null
+  const names = full.map(d => parseDateKey(d.day).toLocaleDateString(appLocale(), { weekday: 'long' }))
+  const joined = names.length === 1 ? names[0] : tr('{first} and {last}', { first: names.slice(0, -1).join(', '), last: names[names.length - 1] })
+  const list = joined.charAt(0).toUpperCase() + joined.slice(1)   // French weekdays are lower case
+  return (
+    <p className="text-[13px] leading-snug text-muted-foreground">
+      {tr('{days} {n:has|have} no free time left. Leave some room for people and surprises.', { days: list, n: full.length })}
+    </p>
+  )
+}
 
 function RockLine({ rock, color, progress, goal, onToggle, onOpen, onSchedule }: {
   rock: WeeklyRock
@@ -402,7 +482,7 @@ function AddRock({ section, goals, onClose, onAdd }: {
         <DialogHeader className="pr-6 text-left">
           <DialogTitle className="text-xl font-bold tracking-tight">{section.emoji} {tr(section.name)}</DialogTitle>
           <DialogDescription className="text-[13px]">
-            {isSaw ? tr('Renewal for body, mind, heart and spirit: rest, exercise, reading, prayer, time with friends.') : tr('The most important thing this week')}
+            {isSaw ? tr('Renewal for body, mind, heart and spirit: rest, exercise, reading, prayer, time with friends.') : tr('Important, not urgent: what matters most this week')}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
@@ -410,7 +490,7 @@ function AddRock({ section, goals, onClose, onAdd }: {
             placeholder={isSaw ? tr('e.g. Run three times') : tr('Big rock')} className="h-12 w-full rounded-2xl bg-muted/60 px-4 text-base outline-none focus:ring-2 focus:ring-violet-400" />
           {goals.length > 0 && (
             <div>
-              <p className="mb-1 text-[13px] font-semibold text-muted-foreground">{tr('Or choose a goal')}</p>
+              <p className="mb-1 text-[13px] font-semibold text-muted-foreground">{tr('Or tie it to a goal')}</p>
               <ul className="max-h-44 overflow-y-auto">
                 {goals.map(g => (
                   <li key={g.id}>

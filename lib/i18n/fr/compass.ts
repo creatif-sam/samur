@@ -292,7 +292,6 @@ export const COMPASS: Record<string, string> = {
   'Coming week': 'Semaine à venir',
   'Next week': 'Semaine suivante',
   '{done} of {total} done': '{done} sur {total} {total:fait|faits}',
-  'Put first things first: pick one or two big rocks per role, then book time for them.': "Donne la priorité à l'essentiel : choisis un ou deux gros cailloux par rôle, puis réserve-leur du temps.",
   'Back to this week': 'Revenir à cette semaine',
   '{carryCount} big {carryCount:rock|rocks} from last week {carryCount:is|are} unfinished.': '{carryCount} {carryCount:gros caillou|gros cailloux} de la semaine dernière {carryCount:est inachevé|sont inachevés}.',
   'Bring forward': 'Reporter',
@@ -302,8 +301,19 @@ export const COMPASS: Record<string, string> = {
   'Book time for {text}': 'Réserver du temps pour {text}',
   'Remove {text}': 'Retirer {text}',
   'e.g. Run three times': 'ex. Courir trois fois',
-  'The most important thing this week': 'Le plus important cette semaine',
+  'Important, not urgent: what matters most this week': 'Important, pas urgent : ce qui compte le plus cette semaine',
   'Big rock': 'Gros caillou',
+  // The four steps of the week (Covey, Habit 3)
+  '{n} {n:role|roles}': '{n} {n:rôle|rôles}',
+  'None yet': 'Aucun pour l’instant',
+  '{planned} of {roles} roles': '{planned} sur {roles} {roles:rôle|rôles}',
+  '{booked} of {rocks} booked': '{booked} sur {rocks} {booked:réservé|réservés}',
+  'Adapt daily': 'S’adapter',
+  'Each morning': 'Chaque matin',
+  '{n} today': '{n} aujourd’hui',
+  'Open today': 'Ouvrir aujourd’hui',
+  '{first} and {last}': '{first} et {last}',
+  '{days} {n:has|have} no free time left. Leave some room for people and surprises.': '{days} : plus de temps libre. Laisse de la place pour les gens et les imprévus.',
 
   // Scheduling a goal
   'Time booked in your planner': 'Temps réservé dans ton agenda',
@@ -429,9 +439,9 @@ export const COMPASS: Record<string, string> = {
   // Week tab
   'Add a big rock for {name}': 'Ajouter un gros caillou pour {name}',
   'Book time': 'Réserver du temps',
-  'Choose one or two big rocks for each role.': 'Choisis un ou deux gros cailloux par rôle.',
+  'Choose two or three big rocks for each role.': 'Choisis deux ou trois gros cailloux par rôle.',
   'No big rock yet': 'Pas encore de gros caillou',
-  'Or choose a goal': 'Ou choisis un objectif',
+  'Or tie it to a goal': 'Ou relie-le à un objectif',
   '{done} of {target} sessions': '{done} sur {target} séances',
   '{n} booked': '{n} {n:réservée|réservées}',
 }

@@ -283,7 +283,7 @@ export const PLANNER: Record<string, string> = {
   "Here are the times I am available:": "Voici mes disponibilités :",
   "Please pick a time that works best for you.": "Choisis le moment qui te convient le mieux.",
   "Big rocks this week": "Gros cailloux de la semaine",
-  "Choose one or two big rocks per role for this week →": "Choisis un ou deux gros cailloux par rôle pour cette semaine →",
+  "Choose two or three big rocks per role for this week →": "Choisis deux ou trois gros cailloux par rôle pour cette semaine →",
   "Every big rock has time booked or is done ✓": "Chaque gros caillou a du temps réservé ou est fait ✓",
   "No time yet for {roles}": "Pas encore de temps pour {roles}",
   "Big rocks: {done} of {total} done, {booked} with time booked": "Gros cailloux : {done} sur {total} {done:fait|faits}, {booked} avec du temps réservé",
@@ -328,7 +328,7 @@ export const PLANNER: Record<string, string> = {
   "You have {n} {n:activity|activities} planned for today.": "Tu as {n} {n:activité prévue|activités prévues} aujourd'hui.",
   "Check your planner for today.": "Jette un œil à ton agenda du jour.",
   "Plan your week 🗓️": "Planifie ta semaine 🗓️",
-  "Choose one or two big rocks per role, then book time for them.": "Choisis un ou deux gros cailloux par rôle, puis réserve-leur du temps.",
+  "Choose two or three big rocks per role, then book time for them.": "Choisis deux ou trois gros cailloux par rôle, puis réserve-leur du temps.",
   // Money: savings, periods, totals
   "In {moneyIn} · Out {moneyOut} · Saved {saved}": "Entrées {moneyIn} · Sorties {moneyOut} · Épargné {saved}",
   "Show fewer": "Afficher moins",
