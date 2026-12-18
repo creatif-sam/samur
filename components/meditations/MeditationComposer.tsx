@@ -219,13 +219,14 @@ export default function MeditationComposer({ meditation, onClose, onCreated }: a
 
     setSaving(true)
     const { data: { user } } = await supabase.auth.getUser()
+    // Set once: correcting a morning meditation later keeps it a morning one
     const period = new Date().getHours() < 12 ? 'morning' : 'evening'
 
     try {
-      const payload = { author_id: user?.id, title, scripture, lesson: lessonContent, application, prayer, visibility, period }
+      const payload = { author_id: user?.id, title, scripture, lesson: lessonContent, application, prayer, visibility }
       const { data, error } = meditation?.id
         ? await supabase.from('meditations').update(payload).eq('id', meditation.id).select().single()
-        : await supabase.from('meditations').insert(payload).select().single()
+        : await supabase.from('meditations').insert({ ...payload, period }).select().single()
       if (error) throw error
 
       if (user?.id) await saveMemoryVerse(user.id)
@@ -233,10 +234,11 @@ export default function MeditationComposer({ meditation, onClose, onCreated }: a
       toast.success(tr('Journal synced! 🤍'))
 
       // Notify partner if meditation is shared
-      if (visibility === 'shared' && user?.id) {
+      // Only when it becomes shared: not again each time it is corrected
+      if (visibility === 'shared' && meditation?.visibility !== 'shared' && user?.id) {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('partner_id, full_name')
+          .select('partner_id, name')
           .eq('id', user.id)
           .single()
 
@@ -249,7 +251,7 @@ export default function MeditationComposer({ meditation, onClose, onCreated }: a
               targetUserId: profile.partner_id,
               type: 'meditation',
               title: 'Partner Meditation',
-              body: `${profile.full_name || 'Your partner'} completed their meditation! 🙏`,
+              body: `${profile.name || 'Your partner'} completed their meditation! 🙏`,
               url: '/protected/posts?tab=meditations'
             })
           }).catch(err => console.error('Failed to send partner notification:', err))
@@ -300,7 +302,7 @@ export default function MeditationComposer({ meditation, onClose, onCreated }: a
           <div className="min-w-0">
             <h2 className="text-xl md:text-2xl font-semibold tracking-tight leading-none uppercase">{tr('Daily Bread')}</h2>
             <p className="text-[10px] uppercase font-semibold tracking-widest opacity-80 mt-2">
-              {new Date().toLocaleDateString(appLocale() ?? 'en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+              {new Date(meditation?.created_at ?? Date.now()).toLocaleDateString(appLocale() ?? 'en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
             </p>
           </div>
           <button onClick={handleClose} className="bg-white/10 p-2.5 rounded-full hover:bg-white/20 transition-all active:scale-90">
