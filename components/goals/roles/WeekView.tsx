@@ -290,9 +290,11 @@ export default function WeekView({ userId, ready, roles, categories = [], goals,
             goal_id: scheduling.goal_id,
             rock_id: scheduling.id,
           }}
+          role={(() => { const s = sections.find(x => x.roleId === (scheduling.role_id ?? null)); return s && s.roleId ? { name: s.name, color: s.color } : null })()}
+          initialDay={week === thisWeek ? toLocalDateKey(new Date()) : week}
           open
           onOpenChange={o => { if (!o) setScheduling(null) }}
-          onScheduled={() => setProgress(prev => ({ ...prev, [scheduling.id]: { booked: (prev[scheduling.id]?.booked ?? 0) + 1, done: prev[scheduling.id]?.done ?? 0 } }))}
+          onScheduled={() => { setProgress(prev => ({ ...prev, [scheduling.id]: { booked: (prev[scheduling.id]?.booked ?? 0) + 1, done: prev[scheduling.id]?.done ?? 0 } })); void loadBooked(week) }}
         />
       )}
     </div>
