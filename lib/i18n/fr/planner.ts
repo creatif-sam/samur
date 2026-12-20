@@ -373,4 +373,8 @@ export const PLANNER: Record<string, string> = {
   "Add a task to {title}": "Ajouter une tâche à {title}",
   "Task removed": "Tâche retirée",
   "Couldn't save your tasks. Check your connection.": "Impossible d'enregistrer tes tâches. Vérifie ta connexion.",
+  // Shared events: whose they are, who sees them
+  'Shares it with you': 'Te le partage',
+  'You & {name}': 'Toi & {name}',
+  'Shared with {name}': 'Partagé avec {name}',
 }

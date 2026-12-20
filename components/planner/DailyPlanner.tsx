@@ -1080,6 +1080,8 @@ export default function DailyPlanner() {
               onToggleComplete={toggleComplete}
               onAddAt={openNewTask}
               onMove={moveTask}
+              profilesMap={profilesMap}
+              partnerId={partnerId}
             />
           ) : sortedTasks.length === 0 ? (
             <div className="rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 p-6 text-center">
@@ -1099,6 +1101,7 @@ export default function DailyPlanner() {
               visionsMap={visionsMap}
               goalTitles={goalTitles}
               profilesMap={profilesMap}
+              partnerId={partnerId}
               onOpen={setEditingTask}
               onToggle={toggleComplete}
             />

@@ -7,6 +7,7 @@ import { formatDuration, formatMinutes, freeGaps, taskSpan, type PlannerTask } f
 import { taskLook, type RoleLike } from '@/lib/planner/roleLinks'
 import { stepCount, stepsOn } from '@/lib/planner/steps'
 import { moveBy, pxToMinutes, resizeBy, snap } from '@/lib/planner/drag'
+import { Face, SharedFaces, type FaceProfile } from './SharedFaces'
 
 const HOUR_PX = 56
 const DEFAULT_START_HOUR = 5
@@ -25,6 +26,9 @@ interface Props {
   onTaskClick: (task: PlannerTask) => void
   onToggleComplete: (taskId: string) => void
   onAddAt: (minutes: number) => void
+  // Who shares what: your partner's events show their face, your shared ones both faces
+  profilesMap?: Record<string, FaceProfile>
+  partnerId?: string | null
   // Drop after moving or resizing one of your own events (the times are already snapped)
   onMove?: (task: PlannerTask, next: { start: string; end: string }) => void
 }
@@ -77,6 +81,8 @@ export default function PlannerTimeline({
   onToggleComplete,
   onAddAt,
   onMove,
+  profilesMap = {},
+  partnerId = null,
 }: Props) {
   const { tr } = useTranslation()
 
@@ -263,6 +269,10 @@ export default function PlannerTimeline({
         const compact = height < 44
         const steps = stepCount(isPartnerTask ? [] : stepsOn(task, dateKey))
         const draggable = !isPartnerTask && !!onMove
+        const sharedByMe = !isPartnerTask && task.visibility === 'shared' && !!partnerId
+        const faces = isPartnerTask || sharedByMe
+        const facesRow = faces && height >= 70
+        const partnerFace = profilesMap[isPartnerTask ? task.owner_id! : partnerId ?? ''] ?? null
         return (
           <div
             key={task.id}
@@ -286,9 +296,16 @@ export default function PlannerTimeline({
                     {dragged && isDragged ? `${dragged.start}–${dragged.end}` : `${task.start}–${task.end}`}
                     {task.recurring && <RefreshCw className="w-2.5 h-2.5" />}
                     {steps.n > 0 && <span aria-label={tr('{done} of {n} {n:task|tasks}', steps)} className="text-white/90">· {steps.done}/{steps.n}</span>}
+                    {faces && !facesRow && <Face profile={partnerFace} size={14} ring={1.5} className="ml-1" />}
                   </p>
                 )}
+                {facesRow && !isDragged && (
+                  <div className="mt-1.5">
+                    <SharedFaces kind={isPartnerTask ? 'theirs' : 'ours'} me={userId ? profilesMap[userId] : null} partner={partnerFace} size={20} labels={false} />
+                  </div>
+                )}
               </div>
+              {faces && compact && !isDragged && <Face profile={partnerFace} size={14} ring={1.5} className="mt-0.5" />}
               {!isPartnerTask && (
                 <button
                   type="button"
