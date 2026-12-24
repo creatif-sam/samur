@@ -7,8 +7,9 @@ import { createClient } from '@/lib/supabase/client'
 import { CLOCK_NOTICE_KEY, clockIsOff, describeSkew, measureSkew } from '@/lib/clockCheck'
 
 // Keeps the user's IANA time zone in their auth metadata so server-side
-// reminders (task reminders, morning planner) run on their local clock, and their
-// app language so those reminders are written in it.
+// reminders (task reminders, morning planner) run on their local clock, their
+// app language so those reminders are written in it, and their currency so connected
+// apps (Claude) write money amounts with it: they can't read the profile's settings.
 // First it checks this device's clock against the server: a phone with a wrong
 // time zone (and a hand-set clock) must not overwrite the zone the other devices
 // sent, and gets a notice explaining how to fix it.
@@ -42,6 +43,8 @@ export default function TimezoneSync() {
       let language = 'en'
       try { language = localStorage.getItem('app_language') === 'fr' ? 'fr' : 'en' } catch {}
       if (data.user.user_metadata?.language !== language) await supabase.auth.updateUser({ data: { language } })
+      const { data: pref } = await supabase.from('user_preferences').select('currency').eq('user_id', data.user.id).maybeSingle()
+      if (pref?.currency && data.user.user_metadata?.currency !== pref.currency) await supabase.auth.updateUser({ data: { currency: pref.currency } })
       if (skew !== null && clockIsOff(skew)) return
       // Offline (no check possible) still syncs, as before
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone

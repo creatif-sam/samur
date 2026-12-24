@@ -180,6 +180,8 @@ export default function ProfilePage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
     await supabase.from('user_preferences').upsert({ user_id: user.id, currency: code })
+    // Copied into the sign-in too, for connected apps like Claude (see TimezoneSync)
+    if (user.user_metadata?.currency !== code) await supabase.auth.updateUser({ data: { currency: code } })
     setSelectedCurrency(code)
     toast.success(tr('Currency updated'))
   }

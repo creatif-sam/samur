@@ -1,9 +1,10 @@
-// Connecting AI apps to the calendar: the approval screen and Connected apps in the profile
+// Connecting AI apps to the calendar and Money: the approval screen and Connected apps in the profile
 export const CONNECT: Record<string, string> = {
   'Connected apps': 'Applications connectées',
-  'Connect {app} to your calendar?': 'Connecter {app} à ton calendrier ?',
+  'Connect {app} to your planner?': 'Connecter {app} à ton agenda ?',
   'See your planner events, their tasks and your free time': 'Voir les événements de ton agenda, leurs tâches et tes moments libres',
   'Add, change and delete events and tasks': 'Ajouter, modifier et supprimer des événements et des tâches',
+  'See and manage your money: entries, categories, budgets and debts': 'Voir et gérer ton argent : entrées, catégories, budgets et dettes',
   'This app runs on your computer. Only continue if you started this yourself.': 'Cette application tourne sur ton ordinateur. Continue seulement si cette demande vient de toi.',
   'What {app} reads is handled under its own privacy policy.': 'Ce que {app} lit est traité selon sa propre politique de confidentialité.',
   'You can disconnect it any time in your profile.': 'Tu peux la déconnecter à tout moment dans ton profil.',
@@ -14,10 +15,10 @@ export const CONNECT: Record<string, string> = {
   'This request has expired': 'Cette demande a expiré',
   'Go back to the app you came from and connect again.': "Retourne dans l'application d'où tu viens et recommence la connexion.",
   "Connecting apps isn't available right now.": "La connexion d'applications n'est pas disponible pour le moment.",
-  'Let Claude see and plan your calendar. In Claude, open Settings, then Connectors, add a custom connector and paste this link.': 'Laisse Claude voir et organiser ton calendrier. Dans Claude, ouvre les paramètres, puis les connecteurs, ajoute un connecteur personnalisé et colle ce lien.',
+  'Let Claude see and plan your calendar and money. In Claude, open Settings, then Connectors, add a custom connector and paste this link.': 'Laisse Claude voir et organiser ton calendrier et ton argent. Dans Claude, ouvre les paramètres, puis les connecteurs, ajoute un connecteur personnalisé et colle ce lien.',
   'Copy the link': 'Copier le lien',
   "Couldn't copy the link": 'Impossible de copier le lien',
   'Since {date}': 'Depuis le {date}',
-  'Disconnect {app}? It will no longer see your calendar.': 'Déconnecter {app} ? Cette application ne verra plus ton calendrier.',
+  'Disconnect {app}? It will no longer see your calendar or money.': 'Déconnecter {app} ? Cette application ne verra plus ton calendrier ni ton argent.',
   "Couldn't disconnect it. Try again.": 'La déconnexion a échoué. Réessaie.',
 }

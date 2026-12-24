@@ -9,7 +9,7 @@ export function GET(request: Request) {
       resource: `${publicOrigin(request)}${MCP_PATH}`,
       authorization_servers: [`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1`],
       bearer_methods_supported: ['header'],
-      resource_name: 'Mastery calendar',
+      resource_name: 'Mastery planner',
     },
     { headers: { 'Access-Control-Allow-Origin': '*' } },
   )

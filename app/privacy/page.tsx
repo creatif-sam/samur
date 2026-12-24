@@ -3,7 +3,7 @@ import { Shield, Lock, Users, Database, Trash2, Mail, Bell, Baby, RefreshCw, Glo
 import Link from 'next/link';
 
 const PrivacyPolicy = () => {
-  const lastUpdated = "December 17, 2026";
+  const lastUpdated = "December 24, 2026";
 
   return (
     <div className="min-h-screen bg-white text-gray-800 font-sans">
@@ -196,7 +196,7 @@ const PrivacyPolicy = () => {
             <li><strong>Resend</strong> — sends our emails (your weekly summary and time and money email, booking emails to you and to the people who book you, and waitlist emails); it receives the recipient's address and the email's content, which for the time and money email includes the titles and amounts of your money entries.</li>
             <li><strong>Bible text services</strong> (getBible and bible-api.com) — supply Bible chapters when you read; they receive which chapter is requested, not your account details.</li>
             <li><strong>Speech recognition (mobile app)</strong> — when you tap the microphone to dictate, your speech is turned into text by your phone's speech service (Google on Android, Apple on iOS) under their privacy terms.</li>
-            <li><strong>AI apps you connect</strong> (such as Claude or ChatGPT) — only if you connect one yourself. It receives your email address, your time zone and the planner events it looks up (titles, times, tasks, roles, reminders, and the names of people who booked you), and it can add, change and delete events and tasks. Our rules keep connected apps to your planner, roles and weekly rocks: they cannot open your journal, prayers, notebooks or money. What the app receives is then handled under its own privacy policy. You can remove it at any time on the web, under <em>Connected apps</em> in your profile.</li>
+            <li><strong>AI apps you connect</strong> (such as Claude or ChatGPT) — only if you connect one yourself. It receives your email address, your time zone, your currency, the planner events it looks up (titles, times, tasks, roles, reminders, and the names of people who booked you) and the money it looks up (entries, categories, budgets and debts). It can add, change and delete events, tasks, money entries, categories and debts, and set budgets. Our rules keep connected apps to your planner, roles, weekly rocks and money: they cannot open your journal, prayers, notebooks or settings. What the app receives is then handled under its own privacy policy. You can remove it at any time on the web, under <em>Connected apps</em> in your profile.</li>
             <li><strong>Your accountability partner</strong> — sees only what you share with them: shared goals and posts, prayer requests you mark shared (and when you prayed for theirs), books you share and their reading notes, the events you share in your week, and your check-ins and prayer streaks.</li>
             <li><strong>Pages you publish</strong> — your business card and booking page, as described in section 5.</li>
           </ul>

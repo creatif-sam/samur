@@ -10,7 +10,7 @@ type State =
   | { step: 'loading' | 'leaving' | 'expired' | 'unknown' }
   | { step: 'ask'; id: string; app: string; own: boolean; email: string }
 
-// "Connect Claude to your calendar?": shown when an AI app asks for the calendar (app/api/mcp).
+// "Connect Claude to your planner?": shown when an AI app asks for the calendar and Money (app/api/mcp).
 // `seed` is only for previewing the screen.
 export default function ConnectApp({ seed }: { seed?: State }) {
   const { tr } = useTranslation()
@@ -75,11 +75,12 @@ export default function ConnectApp({ seed }: { seed?: State }) {
   return (
     <div className="w-full max-w-sm rounded-[28px] bg-background p-6 shadow-sm">
       <span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"><CalendarDays className="h-6 w-6" /></span>
-      <h1 className="mt-4 text-xl font-bold leading-tight tracking-tight">{tr('Connect {app} to your calendar?', { app: state.app })}</h1>
+      <h1 className="mt-4 text-xl font-bold leading-tight tracking-tight">{tr('Connect {app} to your planner?', { app: state.app })}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{state.email}</p>
       <ul className="mt-5 list-disc space-y-1.5 pl-5 text-[15px]">
         <li>{tr('See your planner events, their tasks and your free time')}</li>
         <li>{tr('Add, change and delete events and tasks')}</li>
+        <li>{tr('See and manage your money: entries, categories, budgets and debts')}</li>
       </ul>
       <p className="mt-5 text-[13px] leading-relaxed text-muted-foreground">
         {state.own

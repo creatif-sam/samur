@@ -16,6 +16,8 @@ export interface CalendarUser {
   supabase: SupabaseClient // queries as the user, so the database's own access rules apply
   userId: string
   timeZone: string | undefined // event times are the user's local times; the server runs in UTC
+  language?: string            // 'fr' or 'en': for words written into the user's data, like a debt payment's title
+  currency?: string            // 'MAD', 'USD' ...: the money amounts' currency, from the profile
 }
 
 // A problem the AI app can explain or correct, as opposed to something breaking

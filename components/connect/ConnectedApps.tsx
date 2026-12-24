@@ -36,7 +36,7 @@ export default function ConnectedApps({ seed }: { seed?: Grant[] }) {
   }
 
   async function disconnect(grant: Grant) {
-    if (!window.confirm(tr('Disconnect {app}? It will no longer see your calendar.', { app: grant.name }))) return
+    if (!window.confirm(tr('Disconnect {app}? It will no longer see your calendar or money.', { app: grant.name }))) return
     const { error } = await createClient().auth.oauth.revokeGrant({ clientId: grant.id })
     if (error) toast.error(tr('Couldn\'t disconnect it. Try again.'))
     else setGrants(gs => (gs ?? []).filter(g => g.id !== grant.id))
@@ -46,7 +46,7 @@ export default function ConnectedApps({ seed }: { seed?: Grant[] }) {
 
   return (
     <div className="space-y-4 px-5 pb-5 pt-1">
-      <p className="text-sm text-muted-foreground">{tr('Let Claude see and plan your calendar. In Claude, open Settings, then Connectors, add a custom connector and paste this link.')}</p>
+      <p className="text-sm text-muted-foreground">{tr('Let Claude see and plan your calendar and money. In Claude, open Settings, then Connectors, add a custom connector and paste this link.')}</p>
       <button onClick={copy} aria-label={tr('Copy the link')} className="flex h-11 w-full items-center gap-2 rounded-full bg-muted/60 px-4 hover:bg-muted">
         <span className="min-w-0 flex-1 truncate text-left text-[13px]">{address}</span>
         <Copy className="h-4 w-4 shrink-0 text-muted-foreground" />
