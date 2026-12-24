@@ -412,7 +412,7 @@ export default function MoneyLog({
                       aria-label={tr('Edit {title}', { title: e.title })}
                       className={`flex w-full items-center gap-3 overflow-hidden rounded-xl border border-slate-200/80 bg-white p-3.5 text-left transition active:scale-[0.99] dark:border-slate-800/80 dark:bg-slate-900 ${accent.border}`}
                     >
-                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg ${accent.icon}`}>
+                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl ${accent.icon}`}>
                         {e.money_categories?.icon ?? (isDebtEntry(e) ? '🤝' : '💰')}
                       </div>
                       <div className="min-w-0 flex-1">

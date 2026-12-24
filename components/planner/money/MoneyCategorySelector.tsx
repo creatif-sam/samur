@@ -236,9 +236,9 @@ export default function MoneyCategorySelector({
           size="sm"
           variant={value === null ? 'default' : 'outline'}
           onClick={() => onChange(null)}
-          className="flex items-center gap-1"
+          className="flex h-10 items-center gap-1.5 text-sm"
         >
-          <span>❔</span>
+          <span className="text-xl leading-none">❔</span>
           <span>{t.money.uncategorized}</span>
         </Button>
 
@@ -248,9 +248,9 @@ export default function MoneyCategorySelector({
             size="sm"
             variant={value === c.id ? 'default' : 'outline'}
             onClick={() => onChange(c.id)}
-            className="flex items-center gap-1"
+            className="flex h-10 items-center gap-1.5 text-sm"
           >
-            <span>{c.icon}</span>
+            <span className="text-xl leading-none">{c.icon}</span>
             <span>{tr(c.name)}</span>
           </Button>
         ))}
@@ -279,7 +279,7 @@ export default function MoneyCategorySelector({
             {editingCategoryId === c.id ? (
               <div className="flex-1 flex items-center gap-2">
                 <select
-                  className="border rounded-md px-2 py-1 text-sm"
+                  className="border rounded-md px-2 py-1 text-lg"
                   value={editingIcon}
                   onChange={e => setEditingIcon(e.target.value)}
                 >
@@ -308,7 +308,7 @@ export default function MoneyCategorySelector({
             ) : (
               <>
                 <div className="text-sm flex items-center gap-2">
-                  <span>{c.icon}</span>
+                  <span className="text-xl leading-none">{c.icon}</span>
                   <span>{tr(c.name)}</span>
                 </div>
 
@@ -346,7 +346,7 @@ export default function MoneyCategorySelector({
         />
 
         <select
-          className="border rounded-md px-2 py-1 text-sm"
+          className="border rounded-md px-2 py-1 text-lg"
           value={newIcon}
           onChange={e => setNewIcon(e.target.value)}
         >

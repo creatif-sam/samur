@@ -377,7 +377,7 @@ export default function MoneyCharts() {
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <div
-                  className="h-8 w-8 rounded-full flex items-center justify-center"
+                  className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-xl leading-none"
                   style={{ background: c.color }}
                 >
                   {c.icon}
@@ -422,7 +422,7 @@ export default function MoneyCharts() {
                 {mode === 'expense' ? t.money.expensesInCategory : t.money.incomeInCategory}
               </div>
               <div className="text-base font-semibold flex items-center gap-2">
-                <span>{selectedCategory.icon}</span>
+                <span className="text-xl leading-none">{selectedCategory.icon}</span>
                 <span>{tr(selectedCategory.name)}</span>
               </div>
               <div className="text-xs text-muted-foreground mt-1">
